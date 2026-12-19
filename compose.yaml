@@ -1,0 +1,85 @@
+# Two ways to run this repo:
+#
+#   1) Vibe-coding sandbox (default):
+#        docker compose up -d                 # builds docker/sandbox.dockerfile on first run
+#        docker compose exec sandbox bash     # then: claude
+#
+#   2) Production images, run as they would be deployed (profile "prod"):
+#        docker compose --profile prod up -d --build search report
+#        -> http://localhost:8000  (SPA + /search + /health); report stays internal
+#
+# No database or other external components: EXA is a SaaS API reached over HTTPS.
+
+services:
+  # ---------------------------------------------------------------- sandbox
+  sandbox:
+    build:
+      context: docker
+      dockerfile: sandbox.dockerfile        # use --build after editing it
+    container_name: exa-demo-sandbox
+    volumes:
+      - ./:/workspace                                   # the ONLY host folder Claude can see (this repo) - {MOUNT} point
+      # Linux-only build output, kept off the macOS bind mount (faster, and never mixed with host files) - [DOCKER] volumes
+      - node-modules:/workspace/webapp/node_modules
+      - search-venv:/workspace/search/.venv
+      - report-venv:/workspace/report/.venv
+      - uv-cache:/home/dev/.cache/uv
+      - claude-config:/home/dev/.claude-config          # Claude Code login, settings, history: survives rebuilds
+    env_file:
+      - path: .env                          # EXA_API_KEY etc. (copy from .env.example)
+        required: false
+    environment:
+      CLAUDE_CONFIG_DIR: /home/dev/.claude-config
+      REPORT_URL: http://localhost:8001     # inside the sandbox all services share localhost
+      STATIC_DIR: /workspace/webapp/dist    # search serves the output of `npm run build`
+    ports:
+      - "127.0.0.1:8000:8000"               # search: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      - "127.0.0.1:8001:8001"               # report: uv run uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+      - "127.0.0.1:5173:5173"               # Vite dev server: npm run dev -- --host 0.0.0.0
+
+  # ---------------------------------------------------------------- prod images
+  webapp:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: docker/webapp.dockerfile
+    image: exa-demo-webapp:latest
+    container_name: exa-demo-webapp
+    ports:
+      - "127.0.0.1:8080:8080"               # optional standalone static server; search already serves the SPA
+
+  search:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: docker/search.dockerfile
+      additional_contexts:
+        webapp: "service:webapp"            # the built SPA is copied out of the webapp image
+    image: exa-demo-search:latest
+    container_name: exa-demo-search
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REPORT_URL: http://report:8001
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      report:
+        condition: service_healthy
+
+  report:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: docker/report.dockerfile
+    image: exa-demo-report:latest
+    container_name: exa-demo-report
+    # no ports: only reachable from search on the compose network
+
+volumes:
+  node-modules: {}
+  search-venv: {}
+  report-venv: {}
+  uv-cache: {}
+  claude-config: {}

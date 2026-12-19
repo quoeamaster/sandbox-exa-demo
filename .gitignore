@@ -221,3 +221,49 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# =====================================================================
+# exa-demo additions (Node / Vite / project)
+# =====================================================================
+
+# The Python template's `lib/` rule would also hide frontend source folders
+!webapp/src/lib/
+!webapp/src/**/lib/
+
+# Node.js / npm (webapp/node_modules is a Docker volume in the sandbox)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+
+# Vite / Vue build output and caches (`dist/` is already ignored above)
+dist-ssr/
+.vite/
+*.local
+coverage/
+/webapp/test-results/
+/webapp/playwright-report/
+
+# uv: keep uv.lock committed (reproducible sandbox + prod images); venvs are ignored above (.venv)
+
+# Generated reports (PDFs written by the report service during local runs)
+report/output/
+*.pdf
+!docs/**/*.pdf
+
+# Local env: keep the template
+!.env.example
+
+# Claude Code local-only settings
+.claude/settings.local.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
