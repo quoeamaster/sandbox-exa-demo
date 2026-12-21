@@ -11,3 +11,9 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.58.0",
 ]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
