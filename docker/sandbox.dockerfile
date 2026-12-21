@@ -16,7 +16,7 @@ FROM python:3.13-bookworm
 # Dev tools + the native libraries WeasyPrint needs (pango/harfbuzz/fonts) for the report service.
 # If report/ ends up using a pure-Python PDF lib (e.g. reportlab), the pango/harfbuzz lines can go.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      git curl jq ripgrep tmux ca-certificates xdg-utils \
+      git curl jq ripgrep tree tmux ca-certificates xdg-utils \
       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
@@ -39,6 +39,8 @@ RUN useradd -m -s /bin/bash dev \
     && chown -R dev:dev /home/dev /workspace
 
 USER dev
+# Shell conveniences for interactive use.
+RUN echo "alias ll='ls -la'" >> /home/dev/.bashrc
 # Claude Code via the native installer (binary goes to ~/.local/bin, no npm needed).
 # Log in interactively on first run (`claude` -> /login); the session persists in CLAUDE_CONFIG_DIR.
 RUN curl -fsSL https://claude.ai/install.sh | bash
