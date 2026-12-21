@@ -90,3 +90,17 @@ info as [here](https://dashboard.exa.ai/api-keys?utm_source=docs&utm_medium=docs
 | build with exa | https://github.com/exa-labs/agent-skills |
 | optional (ponytail) | https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail/SKILL.md |
 
+---
+
+## create a PR (branch and commit)
+
+```bash
+  git switch -c 001-search-create-exa-search-request
+  git add docs/PRD/001-search-create-exa-search-request.md \
+          search/app/main.py search/app/models.py search/app/exa_search.py search/app/output_schemas.py \
+          search/tests/ search/pyproject.toml search/uv.lock
+  git commit -m "search: validated Exa search request (auto/deep), output_schema + schema repository"
+  git push -u origin 001-search-create-exa-search-request
+```
+
+

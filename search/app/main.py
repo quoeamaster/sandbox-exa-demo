@@ -19,6 +19,12 @@ app = FastAPI(title="search")
 
 
 def get_exa() -> Exa:
+    """Return an Exa client, reading EXA_API_KEY from the environment.
+    
+    Early failure if the key is not set, so we don't waste time validating a request that will fail.
+
+    :raises HTTPException: 503 if EXA_API_KEY is not set.
+    """
     if not os.environ.get("EXA_API_KEY"):
         raise HTTPException(status_code=503, detail="EXA_API_KEY is not set")
     return Exa()  # reads EXA_API_KEY from the environment
@@ -39,6 +45,15 @@ def health() -> dict:
 
 @app.post("/search", response_model=SearchResponse)
 def search(req: SearchRequest, make_exa: Callable[[], Exa] = Depends(exa_factory)) -> SearchResponse:
+    """Search API endpoint.
+
+    Connects to the search service (Exa) and returns results, plus optional structured output if requested.
+    
+    :param req: Validated request body.
+    :param make_exa: Dependency returning a factory for an Exa client. (calling exa_factory() returns a callable that returns an Exa client)
+    :returns: SearchResponse with results and optional structured output.
+    :raises HTTPException: 502 if Exa fails.
+    """
     exa = make_exa()
     try:
         return run_search(exa, req)

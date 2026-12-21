@@ -46,8 +46,14 @@ def run_search(exa: Any, req: SearchRequest) -> SearchResponse:
         extracted=_extract(req, output),
     )
 
-
 def _map_output(raw: Any) -> SearchOutput | None:
+    """convert raw Exa output to a SearchOutput. 
+    
+    Involved a transformation from dataclass to dict, then dict to pydantic model.
+
+    :param raw: Raw output from Exa.
+    :returns: SearchOutput instance (transformed from the raw output).
+    """
     if raw is None:
         return None
     if dataclasses.is_dataclass(raw):
