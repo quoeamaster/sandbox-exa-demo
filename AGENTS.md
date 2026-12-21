@@ -62,9 +62,12 @@ Tool-specific files (e.g. `CLAUDE.md`) only point here: put every rule in this f
   `git add` and a proposed commit message) for the owner to run.
 - The owner creates all PRs; the agent never does.
 - **Suggest git checkpoints** at these points, with the exact commands, and then pause for the owner to run them:
-  - **Start of a PR** (after its PRD is approved, before coding): create a branch named after the PRD,
-    e.g. `git switch main && git pull && git switch -c 004a-report-read-outputschema-and-extractors`
-    (for a sub-PR, branch from where its parent's work lives, as the owner prefers).
+  - **Start of a PR** (after its PRD is approved, before coding): check the current branch with
+    `git branch --show-current`. If the PR branch does not exist yet, tell the owner and suggest
+    the command, e.g. `git switch main && git pull && git switch -c 004a-report-read-outputschema-and-extractors`
+    (branch name = PRD file name without `.md`; for a sub-PR, branch from where its parent's work lives).
+    **Do not write any code until the owner confirms the branch is created** and `git branch --show-current`
+    shows it. Never code on `main`.
   - **Logical milestones** while coding, when tests pass: `git add <files>` + `git commit -m "<message>"`.
   - **End of a sub-PR** (sub-PRD done, tests pass): final commit, then push the branch to origin,
     e.g. `git push -u origin 004a-report-read-outputschema-and-extractors` (plain `git push` once upstream is set).
