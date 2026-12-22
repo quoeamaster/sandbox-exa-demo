@@ -7,15 +7,28 @@ from pathlib import Path
 from dotenv import load_dotenv
 from exa_py import Exa
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.staticfiles import StaticFiles
 
+from app import output_schemas
 from app.exa_search import run_search
-from app.models import SearchRequest, SearchResponse
+from app.models import SchemaInfo, SearchRequest, SearchResponse
+from app.spa import mount_spa
 
 # Local runs read EXA_API_KEY from the project-root .env; in Docker, compose injects it.
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 app = FastAPI(title="search")
+
+
+def require_exa_key() -> None:
+    """Fail fast if EXA_API_KEY is not set: the service cannot search without it.
+
+    Used as a dependency by endpoints that only make sense for a working service (e.g. /schemas).
+    Only unit tests override it.
+
+    :raises HTTPException: 503 if EXA_API_KEY is not set.
+    """
+    if not os.environ.get("EXA_API_KEY"):
+        raise HTTPException(status_code=503, detail="EXA_API_KEY is not set")
 
 
 def get_exa() -> Exa:
@@ -25,8 +38,7 @@ def get_exa() -> Exa:
 
     :raises HTTPException: 503 if EXA_API_KEY is not set.
     """
-    if not os.environ.get("EXA_API_KEY"):
-        raise HTTPException(status_code=503, detail="EXA_API_KEY is not set")
+    require_exa_key()
     return Exa()  # reads EXA_API_KEY from the environment
 
 
@@ -41,6 +53,15 @@ def exa_factory() -> Callable[[], Exa]:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/schemas", response_model=list[SchemaInfo], dependencies=[Depends(require_exa_key)])
+def schemas() -> list[SchemaInfo]:
+    """List the output-schema repository (sorted by name), for the webapp's `schema_name` dropdown.
+
+    Never calls Exa, but answers 503 when EXA_API_KEY is unset (see require_exa_key).
+    """
+    return [SchemaInfo.from_def(output_schemas.get(name)) for name in output_schemas.names()]
 
 
 @app.post("/search", response_model=SearchResponse)
@@ -61,7 +82,6 @@ def search(req: SearchRequest, make_exa: Callable[[], Exa] = Depends(exa_factory
         raise HTTPException(status_code=502, detail=f"Exa search failed: {exc}") from exc
 
 
-# Serve the built SPA last so API routes win. Skipped if the build doesn't exist yet.
-_static = Path(os.environ.get("STATIC_DIR", "/app/static"))
-if _static.is_dir():
-    app.mount("/", StaticFiles(directory=_static, html=True), name="static")
+# Serve the built SPA last so API routes win (clean-URL routes fall back to index.html).
+# Skipped if the build doesn't exist yet.
+mount_spa(app, Path(os.environ.get("STATIC_DIR", "/app/static")))
