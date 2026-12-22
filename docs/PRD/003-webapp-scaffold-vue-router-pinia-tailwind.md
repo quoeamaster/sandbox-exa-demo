@@ -1,7 +1,7 @@
 # 003 · webapp · Scaffold Vue app with router, Pinia and Tailwind
 
 - **Service:** `webapp` (Vue 3 + Vite + TypeScript, Node 24, npm)
-- **Status:** Draft (awaiting approval)
+- **Status:** Approved
 - **Type:** single PRD (one PR, ~25 files incl. config / generated)
 - **Depends on:** `002-search-spa-fallback-and-schema-list` (clean-URL reloads in production, `GET /schemas`)
 
@@ -79,6 +79,8 @@ Main fields:
 **Optional parameters** (collapsible, closed by default; a badge shows how many are set):
 - `schema_name`: dropdown loaded from `GET /schemas` ("None" + each schema's name and description).
   Picking one shows its JSON schema (read-only) and its recommended mode.
+  `GET /schemas` returns `[{ name, description, recommended_mode, schema, has_extractor }]`; if it fails
+  (e.g. **503** `EXA_API_KEY is not set`), the error is shown next to the dropdown, which keeps only "None".
 - `system_prompt`: textarea ≤ 4096, **enabled only when a schema is picked** (backend rule).
 - `objective`: textarea ≤ 4096.
 - `additional_queries`: 1–5 text inputs (add / remove), **shown only when mode = `deep`** (backend rule).
