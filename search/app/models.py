@@ -116,6 +116,8 @@ class SchemaInfo(BaseModel):
     name: str
     description: str
     recommended_mode: Mode
+    # `schema` is a reserved word in Pydantic, so we use `schema_` internally and serialize as `schema` 
+    # (external reference is still `schema` based on the alias).
     schema_: dict[str, Any] = Field(alias="schema", serialization_alias="schema")
     has_extractor: bool
 

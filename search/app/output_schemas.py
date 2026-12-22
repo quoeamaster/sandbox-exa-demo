@@ -2,6 +2,10 @@
 
 A schema here can be referenced by name (`schema_name`) in a search request instead of sending
 the JSON schema inline. An extractor turns Exa's synthesized `output.content` into simpler data.
+
+Schemas register themselves at import time: each module-level `register(OutputSchemaDef(...))` call
+(see the samples at the bottom) adds one entry to `_REGISTRY`. To add a schema, add another
+`register(...)` call below; `names()`, `get()` and `GET /schemas` pick it up with no other change.
 """
 
 from collections.abc import Callable
