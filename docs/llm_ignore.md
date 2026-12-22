@@ -92,7 +92,7 @@ info as [here](https://dashboard.exa.ai/api-keys?utm_source=docs&utm_medium=docs
 
 ---
 
-## create a PR (branch and commit)
+## create a PR (branch and commit) - **MID-WAY**
 
 ```bash
   git switch -c 001-search-create-exa-search-request
@@ -103,4 +103,42 @@ info as [here](https://dashboard.exa.ai/api-keys?utm_source=docs&utm_medium=docs
   git push -u origin 001-search-create-exa-search-request
 ```
 
+--- 
 
+## sample PR prompt
+
+```text
+  aim : swiftly create the SPA webapp and flebile to add a new UI view | pane (make use of vue-router or equivalent)
+  acceptance criteria:
+  - scaffolding of the webapp including support for router, states (pinia-store or equivalent)
+  - router supports (in this PR)
+    - index | landing page (just a few words for now, make it simple, will re-visit this in another PR in future)
+    - create query page -> the main view | pane for user to enter `query` or `research prompt` and pass to the `search service` for executing against EXA
+  - since unit test(s) are omitted at this phase, will do manual testing later on instead.
+  observations:
+  - the `webapp` folder is pretty much empty; suppose need to init the app using vite or vue
+  - make sure to update the vue git-ignore file(s)
+
+  points to remember:
+  - PRD before any vibe code
+  - after approval, suggest git commands to create branch + vibe code at this branch
+  - after all code done (no test for frontend at this phase); suggest git commands to run in order the code change in this branch is committed to the orgin;
+  - I will manually run a PR and review etc
+  - inform you when PR and merge done; hop to new PR.
+```
+
+--- 
+
+## create branch for PR
+
+```bash
+# If PR 001 is already merged into main:
+git switch main && git pull
+git switch -c 002-search-spa-fallback-and-schema-list
+git branch --show-current
+
+# vibe coding, usually this...
+# If PR 001 isn't merged yet (002 builds on its search/app code), branch from 001 instead:
+git switch -c 002-search-spa-fallback-and-schema-list
+git branch --show-current
+```

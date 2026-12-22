@@ -108,3 +108,25 @@ class SearchResponse(BaseModel):
     results: list[SearchResult]
     output: SearchOutput | None = None
     extracted: dict[str, Any] | None = None
+
+
+class SchemaInfo(BaseModel):
+    """One entry of `GET /schemas`: a schema of the repository, as the webapp shows it."""
+
+    name: str
+    description: str
+    recommended_mode: Mode
+    schema_: dict[str, Any] = Field(alias="schema", serialization_alias="schema")
+    has_extractor: bool
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    @classmethod
+    def from_def(cls, definition: output_schemas.OutputSchemaDef) -> "SchemaInfo":
+        return cls(
+            name=definition.name,
+            description=definition.description,
+            recommended_mode=definition.recommended_mode,
+            schema=definition.schema,
+            has_extractor=definition.extractor is not None,
+        )

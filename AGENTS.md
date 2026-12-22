@@ -35,7 +35,9 @@ Tool-specific files (e.g. `CLAUDE.md`) only point here: put every rule in this f
 
 ### PR-sized work
 
-- **One PRD = one PR**, and a PR modifies fewer than ~10 files (tests not counted, which means around 10 source code files excluding test files). Size, at the very best, every PRD to fit, get approval if requires more files to be created | updated.
+- **One PRD = one PR**, sized per service (get approval if a PRD needs more files):
+  - Python services (`search/`, `report/`): fewer than ~10 files, tests not counted (around 10 source code files excluding test files).
+  - `webapp/`: up to ~40 files, config and generated files (`package.json`, lock file, `tsconfig*.json`, `vite.config.ts`, …) included.
 - A compact feature that fits in one PR gets a single PRD.
 - A huge feature gets a **parent PRD** broken into logical **sub-PRDs**, one PR each:
   - The parent PRD holds the overall goal, the list of sub-PRDs in order, and their dependencies.
