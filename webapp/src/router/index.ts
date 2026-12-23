@@ -25,6 +25,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/CreateQueryView.vue'),
     meta: { title: 'Create query', menu: { label: 'Create query', icon: SearchCode, order: 2 } },
   },
+  // a catch-all route to redirect unknown paths to the home page (SPA fallback)
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
