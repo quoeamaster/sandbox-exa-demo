@@ -23,6 +23,17 @@ interface ValidationErrorItem {
 export function describeDetail(detail: unknown): string | null {
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) {
+    // return a human readable string for FastAPI's 422 validation error details
+    // e.g.
+    // - [
+    //   { loc: ['body', 'profile', 'age'], msg: 'must be greater than 0' },
+    //   { loc: ['body'], msg: 'invalid JSON payload' }
+    // ]
+    // returns... (body is stripped)
+    // [
+    //   "profile.age: must be greater than 0",
+    //   "invalid JSON payload"
+    // ]
     return detail
       .map((item: ValidationErrorItem) => {
         const loc = (item.loc ?? []).filter((part) => part !== 'body').join('.')
@@ -34,6 +45,10 @@ export function describeDetail(detail: unknown): string | null {
 }
 
 export async function requestJson<T>(path: string, init: RequestInit = {}): Promise<ApiResult<T>> {
+  // maybe bad naming convention here, but `init` is actually a state object that encapsulates the http-request
+  // eg.
+  // - method = GET | POST (browser only supports GET or POST, real REST api supports PUT | PATCH | DELETE etc)
+  // - body = payload for this request
   const started = performance.now()
   const elapsed = () => Math.round(performance.now() - started)
 

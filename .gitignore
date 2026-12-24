@@ -267,3 +267,6 @@ report/output/
 Thumbs.db
 *.swp
 .idea/
+
+docs/manual-test-attempts.md
+docs/manual-test-attempts/*

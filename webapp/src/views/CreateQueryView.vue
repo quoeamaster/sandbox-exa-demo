@@ -33,6 +33,8 @@ const summary = computed(() => {
 
 onMounted(() => store.loadSchemas())
 
+// Tailwind classes for form fields and labels
+// [todo] extract these to form a tailwindcss custom class instead of repeating them in multiple components (probably another PR in future)
 const field =
   'block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400'
 const label = 'mb-1 block text-sm font-medium text-slate-700'
@@ -82,6 +84,10 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
           :aria-expanded="showOptional"
           @click="showOptional = !showOptional"
         >
+          <!-- 
+            the ChevronRight icon would turn 90 degress if `clicked` to show optional config
+            the class `trnsition-transform` is used to animate the rotation of the icon when the button is clicked (important for animation effect)
+          -->
           <ChevronRight class="size-4 transition-transform" :class="{ 'rotate-90': showOptional }" aria-hidden="true" />
           <SlidersHorizontal class="size-4" aria-hidden="true" />
           Optional parameters
@@ -113,7 +119,7 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
             <div v-if="selectedSchema" class="mt-2 space-y-1">
               <p class="text-xs text-slate-500">
                 Recommended mode: <strong>{{ selectedSchema.recommended_mode }}</strong>
-                <span v-if="selectedSchema.recommended_mode !== form.mode" class="text-amber-600">(you picked {{ form.mode }})</span>
+                <span v-if="selectedSchema.recommended_mode !== form.mode" class="text-amber-600">&nbsp;(you picked {{ form.mode }})</span>
                 · extractor: {{ selectedSchema.has_extractor ? 'yes (response has `extracted`)' : 'no' }}
               </p>
               <JsonViewer :value="selectedSchema.schema" label="Schema" :rows="8" />
