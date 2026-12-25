@@ -9,6 +9,10 @@
 #        -> http://localhost:8000  (SPA + /search + /health); report stays internal
 #
 # No database or other external components: EXA is a SaaS API reached over HTTPS.
+#
+# Reports (PDFs) are persisted on the host in ${REPORTS_HOST_DIR:-./repo-reports}, mounted at /reports
+# in both sandbox and report (REPORTS_DIR=/reports). One-time, on the host:  chmod a+rwx repo-reports
+# (needed on Linux for the prod report container, uid 10001; harmless on macOS). See docker/README.md.
 
 services:
   # ---------------------------------------------------------------- sandbox
@@ -25,6 +29,7 @@ services:
       - report-venv:/workspace/report/.venv
       - uv-cache:/home/dev/.cache/uv
       - claude-config:/home/dev/.claude-config          # Claude Code login, settings, history: survives rebuilds
+      - ${REPORTS_HOST_DIR:-./repo-reports}:/reports    # report repository (host folder), see REPORTS_HOST_DIR in .env.example
     env_file:
       - path: .env                          # EXA_API_KEY etc. (copy from .env.example)
         required: false
@@ -32,6 +37,7 @@ services:
       CLAUDE_CONFIG_DIR: /home/dev/.claude-config
       REPORT_URL: http://localhost:8001     # inside the sandbox all services share localhost
       STATIC_DIR: /workspace/webapp/dist    # search serves the output of `npm run build`
+      REPORTS_DIR: /reports                 # report writes {REPORTS_DIR}/{request-running-number}/
     ports:
       - "127.0.0.1:8000:8000"               # search: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
       - "127.0.0.1:8001:8001"               # report: uv run uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
@@ -75,6 +81,10 @@ services:
       dockerfile: docker/report.dockerfile
     image: exa-demo-report:latest
     container_name: exa-demo-report
+    volumes:
+      - ${REPORTS_HOST_DIR:-./repo-reports}:/reports    # report repository (host folder); on Linux: chmod a+rwx it once
+    environment:
+      REPORTS_DIR: /reports
     # no ports: only reachable from search on the compose network
 
 volumes:

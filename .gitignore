@@ -251,8 +251,9 @@ coverage/
 
 # uv: keep uv.lock committed (reproducible sandbox + prod images); venvs are ignored above (.venv)
 
-# Generated reports (PDFs written by the report service during local runs)
-report/output/
+# Generated reports: the report repository (REPORTS_HOST_DIR, default ./repo-reports); keep only the placeholder
+/repo-reports/*
+!/repo-reports/.gitkeep
 *.pdf
 !docs/**/*.pdf
 
