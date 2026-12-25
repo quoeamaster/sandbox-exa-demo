@@ -1,5 +1,6 @@
 """Shared fixtures: a fake Exa client with realistic responses. No test calls the real Exa API."""
 
+import os
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,7 +12,11 @@ from exa_py.api import (
 )
 from fastapi.testclient import TestClient
 
-from app.main import app, exa_factory
+# app.main mounts the SPA from STATIC_DIR at import time. Point it at a folder that does not exist,
+# so a real build (e.g. webapp/dist in the sandbox) never shadows the test's own mounts.
+os.environ["STATIC_DIR"] = "/nonexistent-static-dir-for-tests"
+
+from app.main import app, exa_factory  # noqa: E402
 
 RESULTS = [
     SimpleNamespace(

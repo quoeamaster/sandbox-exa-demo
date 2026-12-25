@@ -1,7 +1,7 @@
 # 003 · webapp · Scaffold Vue app with router, Pinia and Tailwind
 
 - **Service:** `webapp` (Vue 3 + Vite + TypeScript, Node 24, npm)
-- **Status:** Draft (awaiting approval)
+- **Status:** Approved
 - **Type:** single PRD (one PR, ~25 files incl. config / generated)
 - **Depends on:** `002-search-spa-fallback-and-schema-list` (clean-URL reloads in production, `GET /schemas`)
 
@@ -79,6 +79,8 @@ Main fields:
 **Optional parameters** (collapsible, closed by default; a badge shows how many are set):
 - `schema_name`: dropdown loaded from `GET /schemas` ("None" + each schema's name and description).
   Picking one shows its JSON schema (read-only) and its recommended mode.
+  `GET /schemas` returns `[{ name, description, recommended_mode, schema, has_extractor }]`; if it fails
+  (e.g. **503** `EXA_API_KEY is not set`), the error is shown next to the dropdown, which keeps only "None".
 - `system_prompt`: textarea ≤ 4096, **enabled only when a schema is picked** (backend rule).
 - `objective`: textarea ≤ 4096.
 - `additional_queries`: 1–5 text inputs (add / remove), **shown only when mode = `deep`** (backend rule).
@@ -112,6 +114,14 @@ Config / generated: `package.json`, `package-lock.json`, `vite.config.ts`, `tsco
 Scaffold note: `webapp/` already holds `node_modules/` (a Docker volume), so the template is generated in a
 scratch folder and copied in.
 
+## Scope change: search test isolation (added during code review)
+
+Building the webapp creates `webapp/dist`, which the sandbox serves via `STATIC_DIR`. Since `search/app/main.py`
+mounts the SPA at import time, that real build shadowed the fake SPA in
+`search/tests/test_spa.py::test_api_routes_are_not_shadowed` and the test failed (a test from PRD 002 that
+depended on the environment). Fix, tests only: `search/tests/conftest.py` sets `STATIC_DIR` to a folder that
+does not exist before importing the app. No change to `search` source code.
+
 ## Acceptance criteria (manual testing)
 
 - `npm ci && npm run build` (`vue-tsc -b && vite build`) succeeds with no type errors; `dist/` is git-ignored.
@@ -124,3 +134,4 @@ scratch folder and copied in.
 - Production (`docker compose --profile prod up -d --build search report`, port 8000): the same flows work
   at `http://localhost:8000`, including a reload on `/create`.
 - `git status` shows no `node_modules/` or `dist/`.
+- `cd search && uv run pytest` passes whether `webapp/dist` exists or not.
