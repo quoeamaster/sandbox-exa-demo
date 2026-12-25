@@ -19,6 +19,25 @@ PS. for clarity, use `sandbox` rather than `dev` for the vibe-coding container.
 In the sandbox, `search/.venv` and `report/.venv` are Docker volumes (like `webapp/node_modules`):
 a Linux venv can't run on the Mac anyway, and the bind mount is slow for thousands of small files.
 
+## report repository (persisted reports)
+
+Generated reports are written to a host folder, one sub-folder per request:
+`{REPORTS_HOST_DIR}/{request-running-number}/` (default `REPORTS_HOST_DIR=./repo-reports`, set in the root `.env`).
+`compose.yaml` mounts that folder at `/reports` in both `sandbox` and `report`, and the service reads `REPORTS_DIR=/reports`,
+so the config is the same in sandbox and prod; only the host path can change.
+
+**Once, on the host, from the project root** (or on the folder `REPORTS_HOST_DIR` points to):
+
+```bash
+chmod a+rwx repo-reports
+```
+
+Why: on **Linux** a bind mount is the same folder on the same kernel, and write access is checked by numeric uid.
+The prod `report` container runs as uid `10001`, which is "others" on your folder (mode `755`) and can't write.
+On **macOS** Docker Desktop's file sharing (VirtioFS) does every access as your macOS user, so any container uid can write;
+the `chmod` is harmless there, so one instruction covers both. The `sandbox` runs as `dev` (uid `1000`): on Linux it
+needs the `chmod` too unless your host uid is also `1000`.
+
 ## first-time setup inside the sandbox
 
 ```bash
