@@ -142,3 +142,21 @@ git branch --show-current
 git switch -c 002-search-spa-fallback-and-schema-list
 git branch --show-current
 ```
+
+---
+
+1. Review the look
+
+Open repo-reports/005a-sample.pdf on your machine (or in your REPORTS_HOST_DIR folder, if you changed it). It's 3 pages of placeholder content showing every element.
+
+To regenerate it after a change, run this from report/:
+uv run python -m app.sample /reports/005a-sample.pdf
+All colours, fonts and text sizes are in report/app/theme.py; spacing is in report/app/assets/report.css.
+
+2. Check Docker
+
+Run this on your host, from the repo root. On Linux, first run chmod a+rwx repo-reports if you haven't already.
+docker compose --profile prod build report
+docker compose --profile prod run --rm report python -m app.sample /reports/005a-prod-sample.pdf
+The second command should write a PDF that looks the same. That confirms the fonts work in the production image and that its user can write to /reports.
+
