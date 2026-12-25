@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Report style sample</title>
+</head>
+<body>
+  <p class="eyebrow">Style sample</p>
+  <h1>Main header, h1</h1>
+  <hr>
+  <h2>Sub header, h2</h2>
+  <p>Body text. This page shows every element of the report style with placeholder content, so the
+    look can be reviewed without calling Exa. This paragraph is long enough to wrap over a few lines
+    and show the line spacing.</p>
+  <h3>Sub-sub header, h3</h3>
+  <blockquote><p>A quote or highlight.</p></blockquote>
+
+  <h2>Image</h2>
+  <figure>
+    <img alt="Placeholder image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='657' height='180'%3E%3Crect width='657' height='180' fill='%23310834'/%3E%3Ccircle cx='500' cy='110' r='120' fill='%23ffa091'/%3E%3C/svg%3E">
+    <figcaption>Caption: a placeholder image with rounded corners.</figcaption>
+  </figure>
+
+  <h2>Graphs</h2>
+  <figure>
+    {{ single_chart }}
+    <figcaption>Caption: one series.</figcaption>
+  </figure>
+  <figure>
+    {{ multi_chart }}
+    <figcaption>Caption: several series, in the fixed colour order.</figcaption>
+  </figure>
+
+  <hr>
+  <h2>Table</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Category</th><th class="number">Value</th></tr></thead>
+    <tbody>
+      {% for item, category, value in rows %}
+      <tr><td>{{ item }}</td><td>{{ category }}</td><td class="number">{{ value }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

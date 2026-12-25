@@ -46,17 +46,17 @@ All text colours reach at least 4.5:1 on `paper`.
 ### Typography
 
 The site's fonts are Stringer (headings), Onsite (body) and Onsite SemiMono (labels). We have no
-licence for them, so we bundle similar open fonts (SIL OFL), each with its licence file.
+licence for them, so we bundle open fonts (SIL OFL), each with its licence file.
 
 | element | font | size / line height | weight | tracking | colour |
 |---|---|---|---|---|---|
 | h1 | Newsreader | 30pt / 1.1 | 300 | -0.03em | `plum` |
 | h2 | Newsreader | 20pt / 1.2 | 300 | -0.02em | `plum` |
 | h3 | Newsreader | 14pt / 1.3 | 400 | -0.01em | `ink` |
-| body | Hanken Grotesk | 10pt / 1.5 | 400 | 0 | `ink` |
-| table | Hanken Grotesk | 9pt / 1.5 | 400, header 500 | 0 | `ink` |
-| caption | Hanken Grotesk | 8.5pt / 1.4 | 400 | 0 | `ink-muted` |
-| eyebrow | IBM Plex Mono, uppercase | 8pt / 1.5 | 400 | 0.05em | `eyebrow` |
+| body | Noto Sans | 10pt / 1.5 | 400 | 0 | `ink` |
+| table | Noto Sans | 9pt / 1.5 | 400, header 500 | 0 | `ink` |
+| caption | Noto Sans | 8.5pt / 1.4 | 400 | 0 | `ink-muted` |
+| eyebrow | Noto Sans, uppercase | 8pt / 1.5 | 400 | 0.05em | `eyebrow` |
 
 ### Elements
 
@@ -106,7 +106,7 @@ def css_variables() -> str:
 ```
 ```css
 /* report.css */
-@font-face { font-family: Newsreader; src: url(fonts/Newsreader.ttf); font-weight: 200 800; }
+@font-face { font-family: Newsreader; src: url(fonts/Newsreader.ttf); }
 h1 { font-family: var(--font-heading); font-size: var(--h1-size); font-weight: 300; color: var(--plum); }
 ```
 ```python
@@ -127,14 +127,14 @@ report/
   app/sample.py            # uv run python -m app.sample <output.pdf>
   app/assets/report.css
   app/assets/sample.html   # Jinja2 template
-  app/assets/fonts/        # 3 fonts + licences
+  app/assets/fonts/        # 2 fonts + licences
   tests/
 ```
 
 ## Acceptance criteria
 
 - The sample command writes a PDF showing every element above, and the owner approves its look.
-- Tests check that: the PDF embeds the three fonts; the CSS variables match the tokens; graph fills are
+- Tests check that: the PDF embeds both fonts; the CSS variables match the tokens; graph fills are
   token colours; a long table repeats its header on page 2; `/health` returns 200. No network access.
 - `docker compose --profile prod build report` succeeds, and the container (uid 10001) can write to
   `/reports` (both deferred from PRD 004).
@@ -143,8 +143,9 @@ report/
 
 - Approach B: Python tokens + stylesheet.
 - Page background: off-white `#fcfbf9`.
-- Fonts: Newsreader, Hanken Grotesk, IBM Plex Mono. No CJK support in this phase; Cyrillic is not
-  covered either (Greek in body text only).
+- Fonts, after the sample reviews: Newsreader for h1 to h3, Noto Sans for everything else.
+  No CJK support in this phase. Noto Sans also covers Greek and Cyrillic; Newsreader does not, so
+  headings in those scripts would fall back to another font.
 
 ## Open questions
 

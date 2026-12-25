@@ -1,0 +1,137 @@
+/* Report style. Colours, fonts and text sizes are variables from app/theme.py: change them there. */
+
+@font-face { font-family: "Newsreader"; src: url("fonts/Newsreader.ttf"); }
+@font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans.ttf"); }
+
+@page {
+  size: A4;
+  margin: 20mm 18mm;
+  background: var(--color-paper);
+
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font-family: var(--font-body);
+    font-size: 8pt;
+    color: var(--color-ink-subtle);
+  }
+}
+
+/* ---- text ---- */
+
+body {
+  margin: 0;
+  font-family: var(--body-font);
+  font-size: var(--body-size);
+  font-weight: var(--body-weight);
+  line-height: var(--body-line-height);
+  letter-spacing: var(--body-tracking);
+  color: var(--body-color);
+}
+
+h1, h2, h3 { break-after: avoid; break-inside: avoid; }
+
+h1 {
+  margin: 0;
+  font-family: var(--h1-font);
+  font-size: var(--h1-size);
+  font-weight: var(--h1-weight);
+  line-height: var(--h1-line-height);
+  letter-spacing: var(--h1-tracking);
+  color: var(--h1-color);
+}
+
+h2 {
+  margin: 20pt 0 6pt;
+  font-family: var(--h2-font);
+  font-size: var(--h2-size);
+  font-weight: var(--h2-weight);
+  line-height: var(--h2-line-height);
+  letter-spacing: var(--h2-tracking);
+  color: var(--h2-color);
+}
+
+h3 {
+  margin: 14pt 0 4pt;
+  font-family: var(--h3-font);
+  font-size: var(--h3-size);
+  font-weight: var(--h3-weight);
+  line-height: var(--h3-line-height);
+  letter-spacing: var(--h3-tracking);
+  color: var(--h3-color);
+}
+
+p { margin: 0 0 8pt; orphans: 2; widows: 2; }
+
+.eyebrow {
+  margin: 0 0 6pt;
+  break-after: avoid;
+  font-family: var(--eyebrow-font);
+  font-size: var(--eyebrow-size);
+  font-weight: var(--eyebrow-weight);
+  line-height: var(--eyebrow-line-height);
+  letter-spacing: var(--eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--eyebrow-color);
+}
+
+/* ---- separator ---- */
+
+hr {
+  height: 1pt;
+  margin: 18pt 0;
+  border: 0;
+  background: linear-gradient(
+    to right, transparent, var(--color-accent) 25%, var(--color-accent) 75%, transparent
+  );
+}
+
+/* ---- quote / highlight ---- */
+
+blockquote {
+  margin: 12pt 0;
+  padding: 8pt 11pt;
+  break-inside: avoid;
+  border-left: 2.25pt solid var(--color-accent);
+  background: var(--color-accent-tint);
+  color: var(--color-ink-muted);
+}
+blockquote > :last-child { margin-bottom: 0; }
+
+/* ---- table: the header repeats on each page, rows stay whole ---- */
+
+table {
+  width: 100%;
+  margin: 12pt 0;
+  border-collapse: collapse;
+  font-family: var(--table-font);
+  font-size: var(--table-size);
+  font-weight: var(--table-weight);
+  line-height: var(--table-line-height);
+  letter-spacing: var(--table-tracking);
+  color: var(--table-color);
+}
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td {
+  padding: 5pt 7pt;
+  border-bottom: 0.5pt solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--color-surface); font-weight: 500; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- image and graph: <figure> with an optional <figcaption> ---- */
+
+figure { margin: 12pt 0; break-inside: avoid; }
+figure img { display: block; max-width: 100%; border-radius: 9pt; }
+figure svg { display: block; max-width: 100%; }
+figcaption {
+  margin-top: 6pt;
+  font-family: var(--caption-font);
+  font-size: var(--caption-size);
+  font-weight: var(--caption-weight);
+  line-height: var(--caption-line-height);
+  letter-spacing: var(--caption-tracking);
+  color: var(--caption-color);
+}
