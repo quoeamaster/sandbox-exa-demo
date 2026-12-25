@@ -114,6 +114,14 @@ Config / generated: `package.json`, `package-lock.json`, `vite.config.ts`, `tsco
 Scaffold note: `webapp/` already holds `node_modules/` (a Docker volume), so the template is generated in a
 scratch folder and copied in.
 
+## Scope change: search test isolation (added during code review)
+
+Building the webapp creates `webapp/dist`, which the sandbox serves via `STATIC_DIR`. Since `search/app/main.py`
+mounts the SPA at import time, that real build shadowed the fake SPA in
+`search/tests/test_spa.py::test_api_routes_are_not_shadowed` and the test failed (a test from PRD 002 that
+depended on the environment). Fix, tests only: `search/tests/conftest.py` sets `STATIC_DIR` to a folder that
+does not exist before importing the app. No change to `search` source code.
+
 ## Acceptance criteria (manual testing)
 
 - `npm ci && npm run build` (`vue-tsc -b && vite build`) succeeds with no type errors; `dist/` is git-ignored.
@@ -126,3 +134,4 @@ scratch folder and copied in.
 - Production (`docker compose --profile prod up -d --build search report`, port 8000): the same flows work
   at `http://localhost:8000`, including a reload on `/create`.
 - `git status` shows no `node_modules/` or `dist/`.
+- `cd search && uv run pytest` passes whether `webapp/dist` exists or not.
