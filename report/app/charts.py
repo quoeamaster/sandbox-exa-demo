@@ -23,7 +23,7 @@ LABEL_LINES = 2
 
 
 def bar_chart(categories: Sequence[str], series: Mapping[str, Sequence[float]]) -> Markup:
-    """Draw a horizontal bar chart. Two or more series are grouped per category, with a legend.
+    """Draw a horizontal bar chart. Two or more series are grouped per category, with a legend. (might not need to render charts for the moment though)
 
     :param categories: one label per group of bars, top to bottom. Long labels are wrapped, then cut.
     :param series: series name -> one value per category. Colours follow the order of the series.
