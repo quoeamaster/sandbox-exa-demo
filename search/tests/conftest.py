@@ -91,9 +91,17 @@ class FakeReport:
     def post(self, url: str, json: Any, **_: Any) -> httpx.Response:
         self.urls.append(url)
         self.calls.append((httpx.URL(url).path, _as_sent(json)))
+        return self._answer("POST", url)
+
+    def get(self, url: str, **_: Any) -> httpx.Response:
+        self.urls.append(url)
+        self.calls.append((httpx.URL(url).path, None))
+        return self._answer("GET", url)
+
+    def _answer(self, method: str, url: str) -> httpx.Response:
         if self.error is not None:
             raise self.error
-        self.reply.request = httpx.Request("POST", url)
+        self.reply.request = httpx.Request(method, url)
         return self.reply
 
 
@@ -108,6 +116,7 @@ def fake_report(monkeypatch) -> FakeReport:
     monkeypatch.delenv("REPORT_URL", raising=False)
     fake = FakeReport()
     monkeypatch.setattr(httpx, "post", fake.post)
+    monkeypatch.setattr(httpx, "get", fake.get)
     return fake
 
 

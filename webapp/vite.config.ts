@@ -4,7 +4,7 @@ import { defineConfig, loadEnv } from 'vite'
 
 // API paths of the `search` service. In dev (and `vite preview`) they are proxied to it, so the
 // browser only ever talks to one origin, exactly as in production where `search` serves the SPA.
-const API_PATHS = /^\/(search|schemas|health)(\/|\?|$)/
+const API_PATHS = /^\/(search|schemas|reports|health)(\/|\?|$)/
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
