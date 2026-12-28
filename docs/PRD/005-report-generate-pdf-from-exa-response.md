@@ -15,14 +15,16 @@ Turn an Exa search response into a styled PDF, stored under `REPORTS_DIR/{reques
 |---|---|---|
 | `005a-report-create-visual-style-template` | service scaffold, design tokens, stylesheet, chart helper, sample PDF | none |
 | `005b-report-transform-exa-response-by-schema` | request + response -> transformation engine chosen by outputSchema -> a typed report model | `006-search-add-summary-to-article-facts` (coded after a) |
-| `005c` compose report | report model -> front page, findings, fact figures, request, appendix -> PDF; `POST /reports`, taking the search request and response | a, b |
+| `005c-report-compose-pdf-from-report-model` | report model -> HTML -> PDF (front page, findings, fact figures, request, appendix); `POST /reports` returns the PDF | a, b |
 | `005d` persist report | abstract storage interface, filesystem backend, `report-id`, SQLite database, endpoints to find and download a report | c |
 
-005a and 006 are merged. 005b is drafted and awaits approval; no code yet. File names and scope of c and d are settled when each is drafted.
+005a, 005b and 006 are merged. 005c is drafted and awaits approval. The file name and scope of d are settled when it is drafted.
 
 The summary comes from Exa, through a `summary` field in the output schema (PRD 006), so `report` calls no LLM.
 
-`search` calling the endpoint, and a webapp button for it, are changes to other services: they need their own PRDs after 005c.
+`search` calling the endpoint, and a webapp history view (past searches, newest first, with buttons to show the
+request and response, open or download the report, and pick among several reports), are changes to other
+services: they need their own PRDs after 005d. See "Later: history view" in 005c.
 
 ## Report id and database (proposal, built in 005d)
 
