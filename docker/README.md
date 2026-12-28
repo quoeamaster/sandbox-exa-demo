@@ -38,6 +38,23 @@ On **macOS** Docker Desktop's file sharing (VirtioFS) does every access as your 
 the `chmod` is harmless there, so one instruction covers both. The `sandbox` runs as `dev` (uid `1000`): on Linux it
 needs the `chmod` too unless your host uid is also `1000`.
 
+### report database
+
+`report` creates `reports.db` (SQLite) in the same folder when it starts: one row per report in the table `reports`,
+with the Exa `request_id`, the status, and the full request and response. `{request-running-number}` is the row's `id`,
+zero-padded: `000001/report.pdf`. Read it on the host, from the project root
+(macOS includes `sqlite3`; on Debian/Ubuntu: `apt install sqlite3`):
+
+```bash
+sqlite3 -readonly repo-reports/reports.db ".schema reports"
+sqlite3 -readonly -header -column repo-reports/reports.db \
+  "SELECT id, exa_request_id, status, success, failure_reason, pdf_path, created_at FROM reports ORDER BY id DESC;"
+```
+
+- Use `-readonly`: file locks are not dependable between the host and a container on Docker Desktop. For the same reason,
+  do not run the sandbox and prod `report` services at the same time.
+- To start over, delete `reports.db` **and** the numbered folders: ids restart at 1, and an existing folder is never overwritten.
+
 ## first-time setup inside the sandbox
 
 ```bash

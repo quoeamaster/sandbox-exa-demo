@@ -16,9 +16,10 @@ Turn an Exa search response into a styled PDF, stored under `REPORTS_DIR/{reques
 | `005a-report-create-visual-style-template` | service scaffold, design tokens, stylesheet, chart helper, sample PDF | none |
 | `005b-report-transform-exa-response-by-schema` | request + response -> transformation engine chosen by outputSchema -> a typed report model | `006-search-add-summary-to-article-facts` (coded after a) |
 | `005c-report-compose-pdf-from-report-model` | report model -> HTML -> PDF (front page, findings, fact figures, request, appendix); `POST /reports` returns the PDF | a, b |
-| `005d` persist report | abstract storage interface, filesystem backend, `report-id`, SQLite database, endpoints to find and download a report | c |
+| `005d-report-save-report-records-in-sqlite` | `report-id`, SQLite database, PDF saved in `REPORTS_DIR`; `POST /reports` returns the id; endpoints to find and download a report | c |
 
-005a, 005b and 006 are merged. 005c is drafted and awaits approval. The file name and scope of d are settled when it is drafted.
+005a, 005b, 005c and 006 are merged. 005d is approved and in progress.
+The abstract storage interface is left out until a second backend is needed (see 005d).
 
 The summary comes from Exa, through a `summary` field in the output schema (PRD 006), so `report` calls no LLM.
 
@@ -27,6 +28,8 @@ request and response, open or download the report, and pick among several report
 services: they need their own PRDs after 005d. See "Later: history view" in 005c.
 
 ## Report id and database (proposal, built in 005d)
+
+The final table and endpoints are in PRD 005d.
 
 **SQLite**, through Python's built-in `sqlite3`: no server, no new dependency, one file to back up. It fits
 because only the `report` service writes to it, at low volume. File: `REPORTS_DIR/reports.db`, next to the
