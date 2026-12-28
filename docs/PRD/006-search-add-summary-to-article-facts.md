@@ -1,7 +1,7 @@
 # 006 · search · Add summary to article facts
 
 - **Service:** `search` (Python 3.13)
-- **Status:** Draft, awaiting approval
+- **Status:** Approved
 - **Type:** single PRD (one PR, 1 source file + tests)
 - **Priority:** before `005b`, which reads the new field
 

@@ -27,6 +27,8 @@ def test_lists_article_key_facts_with_its_schema(schemas_client):
         "schema": output_schemas.ARTICLE_KEY_FACTS.schema,
         "has_extractor": True,
     }
+    assert "500 words" in entry["schema"]["properties"]["summary"]["description"]
+    assert "summary" in entry["schema"]["required"]
 
 
 def test_lists_are_sorted_and_flag_missing_extractor(schemas_client, monkeypatch):

@@ -113,7 +113,7 @@ def _extract_article_rows(content: Any) -> dict[str, Any]:
 ARTICLE_KEY_FACTS = register(
     OutputSchemaDef(
         name="article_key_facts",
-        description="Per article: its URL, the main fact it reports, and the key figures it cites.",
+        description="Per article: its URL, main fact and key figures; plus a summary of all findings.",
         schema={
             "type": "object",
             "properties": {
@@ -128,9 +128,15 @@ ARTICLE_KEY_FACTS = register(
                         },
                         "required": ["url", "headline_fact"],
                     },
-                }
+                },
+                # The instruction is here, not in the system prompt, so every search gets a summary.
+                "summary": {
+                    "type": "string",
+                    "description": "Summary of the findings across all articles, in plain prose, "
+                    "at most 500 words.",
+                },
             },
-            "required": ["articles"],
+            "required": ["articles", "summary"],
         },
         extractor=_extract_article_rows,
     )

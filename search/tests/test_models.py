@@ -51,7 +51,7 @@ def test_invalid_output_schema_rejected(schema):
 
 def test_schema_name_resolves_from_repository():
     req = SearchRequest(query="q", schema_name="article_key_facts")
-    assert req.resolved_schema()["properties"].keys() == {"articles"}
+    assert req.resolved_schema()["properties"].keys() == {"articles", "summary"}
 
 
 def test_unknown_schema_name_rejected():
