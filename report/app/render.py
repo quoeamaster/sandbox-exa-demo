@@ -1,4 +1,4 @@
-"""Template + stylesheet -> PDF."""
+"""Template + stylesheet -> HTML -> PDF."""
 
 from pathlib import Path
 from typing import Any
@@ -16,14 +16,18 @@ _templates = Environment(
 )
 
 
-def render_pdf(template: str, **context: Any) -> bytes:
-    """Render a template from the assets folder in the report style.
+def render_html(template: str, **context: Any) -> str:
+    """Render a template from the assets folder to HTML.
 
     :param template: file name in the assets folder, e.g. `sample.html`.
     :param context: values for the template. Text is escaped; charts are passed as `Markup`.
-    :return: the PDF file's content, with the fonts embedded.
+    :return: the HTML. Relative links (fonts, images) resolve against the assets folder.
     """
-    html = _templates.get_template(template).render(**context)
+    return _templates.get_template(template).render(**context)
+
+
+def html_to_pdf(html: str) -> bytes:
+    """Convert HTML from `render_html` to PDF in the report style, with the fonts embedded."""
     fonts = FontConfiguration()
     stylesheets = [
         CSS(string=css_variables(), font_config=fonts),
@@ -31,3 +35,8 @@ def render_pdf(template: str, **context: Any) -> bytes:
     ]
     document = HTML(string=html, base_url=str(ASSETS_DIR))
     return document.write_pdf(stylesheets=stylesheets, font_config=fonts)
+
+
+def render_pdf(template: str, **context: Any) -> bytes:
+    """Render a template from the assets folder in the report style: `render_html` + `html_to_pdf`."""
+    return html_to_pdf(render_html(template, **context))

@@ -2,6 +2,7 @@
 
 @font-face { font-family: "Newsreader"; src: url("fonts/Newsreader.ttf"); }
 @font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans.ttf"); }
+@font-face { font-family: "Noto Sans Mono"; src: url("fonts/NotoSansMono.ttf"); }
 
 @page {
   size: A4;
@@ -135,3 +136,99 @@ figcaption {
   letter-spacing: var(--caption-tracking);
   color: var(--caption-color);
 }
+
+/* ---- code: indented JSON, wraps long lines ---- */
+
+pre.code {
+  margin: 8pt 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--code-font);
+  font-size: var(--code-size);
+  font-weight: var(--code-weight);
+  line-height: var(--code-line-height);
+  letter-spacing: var(--code-tracking);
+  color: var(--code-color);
+}
+
+/* ================================================================================================
+   Report (PRD 005c)
+   ================================================================================================ */
+
+/* Sections 2 to 5 each start on a new page. */
+section.part { break-before: page; }
+section.part > h2 { margin-top: 0; }
+
+a { color: inherit; text-decoration: none; }
+
+.note { color: var(--caption-color); font-size: var(--caption-size); }
+
+/* Source marks, e.g. *1, link to the source list. */
+.mark { font-size: 0.75em; color: var(--color-eyebrow); }
+sup.mark { line-height: 0; }
+td .mark { font-size: 1em; vertical-align: baseline; line-height: inherit; }
+
+ol.findings { margin: 0; padding-left: 16pt; }
+ol.findings li { margin-bottom: 6pt; }
+
+table.figures td.number { width: 50pt; }
+
+ol.sources { margin: 0; padding: 0; list-style: none; font-size: var(--table-size); }
+ol.sources li { margin-bottom: 6pt; padding-left: 22pt; text-indent: -22pt; break-inside: avoid; }
+ol.sources .mark { display: inline-block; width: 22pt; text-indent: 0; font-size: 1em; }
+.source-url {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: var(--caption-size);
+  color: var(--caption-color);
+}
+
+/* Search request: label above value. */
+dl.fields { margin: 0; }
+dl.fields dt {
+  margin-top: 8pt;
+  font-size: var(--eyebrow-size);
+  letter-spacing: var(--eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--eyebrow-color);
+  break-after: avoid;
+}
+dl.fields dd { margin: 0; white-space: pre-line; }
+dl.fields .line { display: block; }
+
+/* ---- front page: full bleed, no page number ---- */
+
+@page front {
+  margin: 0;
+  @bottom-right { content: none; }
+}
+
+.front {
+  page: front;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+}
+.front .brand { position: absolute; top: 22mm; left: 24mm; }
+.front .brand-mark { height: 22pt; vertical-align: middle; }
+.front .brand-name {
+  margin-left: 8pt;
+  vertical-align: middle;
+  font-family: var(--h2-font);
+  font-size: 20pt;
+  font-weight: 400;
+  letter-spacing: var(--h2-tracking);
+  color: var(--color-plum);
+}
+.front .date { margin: 0; font-size: var(--caption-size); color: var(--caption-color); }
+.front .strip {
+  position: absolute; top: 0; bottom: 0; left: 0;
+  width: 7mm;
+  background: var(--color-accent);
+}
+.front .top-date { position: absolute; top: 26mm; right: 24mm; }
+.front .watermark { position: absolute; top: 90mm; left: 30mm; width: 150mm; opacity: 0.06; }
+.front .title-block { position: absolute; top: 120mm; left: 30mm; right: 30mm; text-align: center; }
+.front h1 { margin-bottom: 14pt; break-after: auto; }
+.front .meta { margin: 0; font-size: var(--caption-size); color: var(--caption-color); }

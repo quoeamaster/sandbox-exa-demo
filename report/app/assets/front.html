@@ -1,0 +1,12 @@
+{# Front page: accent strip on the left, faint Exa mark centred behind a centred title block. #}
+<section class="front">
+  <div class="strip"></div>
+  <img class="watermark" src="{{ mark }}" alt="">
+  <div class="brand"><img class="brand-mark" src="{{ mark }}" alt="Exa"><span class="brand-name">Findings report</span></div>
+  <p class="date top-date">{{ date }}</p>
+  <div class="title-block">
+    <p class="eyebrow">Exa {{ mode }} search</p>
+    <h1>{{ title }}</h1>
+    <p class="meta">{{ date }} · {{ mode }} · {{ sources|length }} source{{ "" if sources|length == 1 else "s" }}</p>
+  </div>
+</section>
