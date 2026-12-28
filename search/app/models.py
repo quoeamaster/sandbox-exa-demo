@@ -108,6 +108,9 @@ class SearchResponse(BaseModel):
     results: list[SearchResult]
     output: SearchOutput | None = None
     extracted: dict[str, Any] | None = None
+    # Set after the search, by the call to the report service: one of the two is always null.
+    report_id: int | None = None
+    report_error: str | None = None
 
 
 class SchemaInfo(BaseModel):

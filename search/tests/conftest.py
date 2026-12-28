@@ -1,9 +1,11 @@
-"""Shared fixtures: a fake Exa client with realistic responses. No test calls the real Exa API."""
+"""Shared fixtures: a fake Exa client and a fake report service. No test uses the network."""
 
+import json
 import os
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 from exa_py.api import (
     DeepSearchOutput,
@@ -75,6 +77,38 @@ class FakeExa:
             raise self.error
         output = self.output if "output_schema" in kwargs else None
         return SimpleNamespace(request_id="req_fake_123", results=RESULTS, output=output)
+
+
+class FakeReport:
+    """Stands in for the report service: records every call and returns a canned answer."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.urls: list[str] = []
+        self.reply = httpx.Response(201, json={"report_id": 12})
+        self.error: Exception | None = None
+
+    def post(self, url: str, json: Any, **_: Any) -> httpx.Response:
+        self.urls.append(url)
+        self.calls.append((httpx.URL(url).path, _as_sent(json)))
+        if self.error is not None:
+            raise self.error
+        self.reply.request = httpx.Request("POST", url)
+        return self.reply
+
+
+def _as_sent(body: Any) -> Any:
+    """Fails, like httpx, if the body cannot be written as JSON."""
+    return json.loads(json.dumps(body, allow_nan=False))
+
+
+@pytest.fixture(autouse=True)
+def fake_report(monkeypatch) -> FakeReport:
+    """Used by every test, so none can reach a running report service."""
+    monkeypatch.delenv("REPORT_URL", raising=False)
+    fake = FakeReport()
+    monkeypatch.setattr(httpx, "post", fake.post)
+    return fake
 
 
 @pytest.fixture

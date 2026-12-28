@@ -37,6 +37,13 @@ class ReportInput(BaseModel):
     response: ExaResponse
 
 
+class FailedSearch(BaseModel):
+    """Body of `POST /reports/failed-searches`: the search request as sent, and Exa's error."""
+
+    request: ExaRequest
+    error: str
+
+
 class CreatedReport(BaseModel):
     report_id: int
 
@@ -84,6 +91,18 @@ def create_report(body: ReportInput) -> CreatedReport:
         logger.exception("report %s failed", report_id)
         database.mark_failed(report_id, f"{type(error).__name__}: {error}")
         raise HTTPException(status_code=500, detail=f"report {report_id} could not be generated") from error
+    return CreatedReport(report_id=report_id)
+
+
+@app.post("/reports/failed-searches", status_code=201)
+def record_failed_search(body: FailedSearch) -> CreatedReport:
+    """Record a search that failed at Exa. No report is built and no file is written."""
+    report_id = database.insert_failed_search(
+        title=make_title(body.request.query),
+        request_json=body.request.model_dump_json(exclude_unset=True),
+        reason=body.error,
+        created_at=datetime.now(UTC),
+    )
     return CreatedReport(report_id=report_id)
 
 

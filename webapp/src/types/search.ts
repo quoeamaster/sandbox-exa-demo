@@ -47,6 +47,10 @@ export interface SearchResponse {
   results: SearchResult[]
   output: SearchOutput | null
   extracted: Record<string, unknown> | null
+  /** Id of the report created from this search; null when there is none. */
+  report_id: number | null
+  /** Why there is no report; null when there is one. */
+  report_error: string | null
 }
 
 /** One entry of GET /schemas. */

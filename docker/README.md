@@ -51,6 +51,15 @@ sqlite3 -readonly -header -column repo-reports/reports.db \
   "SELECT id, exa_request_id, status, success, failure_reason, pdf_path, created_at FROM reports ORDER BY id DESC;"
 ```
 
+Searches that failed at Exa are recorded too, without a response or PDF. Many of them may point to a problem at Exa
+or with the subscription plan. To count them per day:
+
+```bash
+sqlite3 -readonly -header -column repo-reports/reports.db \
+  "SELECT date(created_at) AS day, count(*) AS exa_failures FROM reports
+   WHERE response_json = 'null' GROUP BY day ORDER BY day DESC;"
+```
+
 - Use `-readonly`: file locks are not dependable between the host and a container on Docker Desktop. For the same reason,
   do not run the sandbox and prod `report` services at the same time.
 - To start over, delete `reports.db` **and** the numbered folders: ids restart at 1, and an existing folder is never overwritten.

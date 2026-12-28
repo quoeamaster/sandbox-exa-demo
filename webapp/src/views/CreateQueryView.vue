@@ -27,6 +27,7 @@ const summary = computed(() => {
   if (result.ok) {
     parts.push(`${result.data.results.length} result${result.data.results.length === 1 ? '' : 's'}`)
     if (result.data.request_id) parts.push(`request_id ${result.data.request_id}`)
+    if (result.data.report_id !== null) parts.push(`report_id ${result.data.report_id}`)
   }
   return parts.join(' · ')
 })
@@ -204,6 +205,7 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
         <div>
           <p class="font-medium">{{ summary }}</p>
           <p v-if="!lastResult.ok" class="whitespace-pre-line">{{ lastResult.message }}</p>
+          <p v-else-if="lastResult.data.report_error" class="text-amber-600">No report: {{ lastResult.data.report_error }}</p>
         </div>
       </div>
 
