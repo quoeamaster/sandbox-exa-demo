@@ -1,0 +1,22 @@
+{
+  "request_id": "deep0000000000000000000000000002",
+  "mode": "deep",
+  "results": [
+    {"title": "Delta labour statistics", "url": "https://delta.example/stats", "published_date": null, "author": null, "highlights": []}
+  ],
+  "output": {
+    "content": {
+      "articles": [
+        {"url": "https://delta.example/stats", "headline_fact": "Delta counts more part-time jobs.", "key_figures": ["2.1 million part-time jobs"]},
+        {"url": "https://epsilon.example/news", "headline_fact": "Epsilon reports wage growth in services.", "key_figures": ["wages up 4.2%", "services sector only"]},
+        {"url": "https://www.zeta.example/blog/post", "headline_fact": "Zeta notes fewer job changes.", "key_figures": ["job switching down 8%"]},
+        {"url": "", "headline_fact": "An article without a URL is skipped."},
+        {"url": "https://eta.example/x", "headline_fact": "   "}
+      ]
+    },
+    "grounding": [
+      {"field": "articles[1].url", "citations": [{"url": "https://epsilon.example/news", "title": "Epsilon business news"}], "confidence": "medium"},
+      {"field": "articles[2].url", "citations": [{"url": "https://www.zeta.example/blog/post", "title": null}], "confidence": "low"}
+    ]
+  }
+}

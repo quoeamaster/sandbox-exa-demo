@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "articles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string"},
+          "headline_fact": {"type": "string"},
+          "key_figures": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["url", "headline_fact"]
+      }
+    },
+    "summary": {
+      "type": "string",
+      "description": "Summary of the findings across all articles, in plain prose, at most 500 words."
+    }
+  },
+  "required": ["articles", "summary"]
+}

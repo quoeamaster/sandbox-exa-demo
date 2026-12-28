@@ -1,9 +1,9 @@
 # 005b · report · Transform Exa response by schema
 
 - **Service:** `report` (Python 3.13)
-- **Status:** Draft, awaiting approval
+- **Status:** Approved (2026-12-28)
 - **Parent:** `005-report-generate-pdf-from-exa-response`
-- **Depends on:** `006-search-add-summary-to-article-facts` (merged first)
+- **Depends on:** `006-search-add-summary-to-article-facts` (merged)
 - **Type:** sub-PRD (one PR, 4 new source files, plus tests and fixtures)
 
 ## Goal
@@ -34,7 +34,7 @@ request + response -> find engine for request.output_schema -> engine.transform(
 | # | section | content |
 |---|---|---|
 | 1 | **Front page** | Exa logo watermark, title (shortened `query`), report date, mode |
-| 2 | **Summary and findings** | Exa's `summary` (about 500 words at most). If the response has none: one finding per article, up to 500 words, each ending with its source mark, e.g. `*1` |
+| 2 | **Summary and findings** | Exa's `summary` (about 500 words at most). If the response has none: one finding per article, up to 300 words (`MAX_REPORTED_FINDINGS_WORDS`), each ending with its source mark, e.g. `*1` |
 | 3 | **Fact figures** | table: key figure, source mark. Below it the source list: `*1 = title, url` |
 | 4 | **Search request** | `query` in full, `mode`, `objective`, `additional queries`, `system prompt`, `outputSchema` |
 | 5 | **Appendix: raw response from EXA** | the response as indented JSON, small monospace text |
@@ -44,16 +44,23 @@ request + response -> find engine for request.output_schema -> engine.transform(
 
 ## What the two sample responses show
 
+`docs/manual-test-attempts/`, as updated on 2026-12-28 with the `summary` field:
+
 | | `1.json` (auto) | `2.json` (deep) | consequence |
 |---|---|---|---|
-| articles / key figures | 5 / 5 | 17 / 65 | the table must span pages (005a supports it) |
-| words in all `headline_fact`s | 137 | 714 | deep exceeds 500 words: 11 of 17 findings fit |
-| articles missing from `results` | 0 | 7 | titles must also be looked up in `output.grounding` |
-| appendix length at 7pt | 7 pages | 14 pages | without `extracted`, which repeats `output.content` (8 and 17 with it) |
+| words in `summary` | 331 | 421 | both within 500 |
+| paragraphs in `summary` | 5, split by blank lines | 1 | the text is kept as is; 005c turns blank lines into paragraphs |
+| articles / key figures | 11 / 6 | 18 / 84 | the table must span pages (005a supports it) |
+| articles without key figures | 6 | 0 | `key_figures` may be empty or missing |
+| repeated article URLs | 1 | 0 | one source number per URL |
+| articles missing from `results` | 0 | 8 | titles must also be looked up in `output.grounding` |
+| articles with no title anywhere | 0 | 1 | fall back to the URL's domain |
+| words in all `headline_fact`s | 272 | 660 | without a summary, deep would exceed 300 words: 8 of 18 findings fit |
+| appendix length at 7pt | 10 pages | 17 pages | without `extracted`, which repeats `output.content` (11 and 20 with it) |
 
-Neither file holds the request (`query`, `objective`, …), so the report input must carry it.
-
-Both files predate 006, so they have no `summary`. They now cover the fallback to findings.
+- Neither file holds the request (`query`, `objective`, …), so the report input must carry it.
+- Both have a `summary`, so only the test fixtures cover the fallback to findings.
+- Both have a `request_id`: it becomes `reports.exa_request_id` in the database (005d).
 
 ## Design
 
@@ -118,8 +125,11 @@ for every schema: title, date, request, raw response.
   else from `grounding`, else the URL's domain.
 - **Summary:** `output.content.summary`, unchanged; blank or missing gives null. It is never cut, even if Exa
   goes over 500 words.
-- **Findings** (always filled, shown when there is no summary): whole `headline_fact`s in Exa's order until the next one would pass 500 words. The rest are
-  counted in `omitted_findings`, so the report can say "6 more findings are in the appendix".
+- **Findings** (always filled, shown when there is no summary): whole `headline_fact`s in Exa's order until the next one would pass 300 words
+  (`MAX_REPORTED_FINDINGS_WORDS`; lowered from 500 for readability). The rest are
+  counted in `omitted_findings`, so the report can say "5 more findings are in the appendix".
+  This budget trims the PDF view only (`_within_word_limit_for_reporting`), not the data: the full response
+  stays in `raw_response` and is stored uncut in the database (005d, `response_json`).
 - **Figures:** every key figure of every article, including articles whose finding was omitted.
 - An article without a URL or headline is skipped. Zero articles gives empty lists, not an error.
 - **Errors:** `UnsupportedSchemaError` (no schema, or no engine for it) and `MissingOutputError` (`output` is
@@ -132,7 +142,8 @@ for every schema: title, date, request, raw response.
 report/app/models.py                    # input models + report model
 report/app/engines/__init__.py          # interface, registry, registers the engines
 report/app/engines/article_key_facts.py
-report/app/transform.py                 # build_report, title, errors
+report/app/transform.py                 # build_report, title; re-exports the errors
+                                        # (defined in models.py, so engines can raise them without an import cycle)
 report/tests/fixtures/                  # trimmed auto and deep samples, one with a summary
 report/tests/test_*.py
 ```
@@ -142,12 +153,19 @@ report/tests/test_*.py
 ## Acceptance criteria
 
 - Both fixtures give a `Report` with the expected findings, figures, sources and title.
-- Tests cover: with, without and blank `summary`, the 500-word limit and omitted count, a repeated URL, a title found only in `grounding`,
+- Tests cover: with, without and blank `summary`, the findings word budget and omitted count, a repeated URL, a title found only in `grounding`,
   no key figures, zero articles, a long query, both errors.
 - A schema with another name but the same shape is supported; a different shape and a text schema are not.
 - A dummy engine registered in a test is found without changing other code.
-- Run by hand on the two real samples: 5 findings / 5 figures, and 11 findings (6 omitted) / 65 figures.
+- Run by hand on the two real samples (with a made-up request):
+
+  | | summary | findings | omitted | figures | sources |
+  |---|---|---|---|---|---|
+  | `1.json` | 331 words | 11 | 0 | 6 | 10 |
+  | `2.json` | 421 words | 8 | 10 | 84 | 18 |
 - `uv run pytest` passes with no network access.
+- A sample report model is generated from each real sample and persisted as JSON in the report
+  repository (`REPORTS_DIR/005b-samples/`, i.e. `repo-reports/005b-samples/` on the host) for reference.
 
 ## Decisions
 
