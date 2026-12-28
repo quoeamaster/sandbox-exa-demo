@@ -44,7 +44,8 @@ ARTICLE_OUTPUT = DeepSearchOutput(
                 "key_figures": ["7%", "EUR 35 million"],
             },
             {"url": "https://blog.example.org/ai-act-startups", "headline_fact": "Sandboxes for SMEs"},
-        ]
+        ],
+        "summary": "The AI Act sets high fines and offers sandboxes to smaller companies.",
     },
     grounding=[
         DeepSearchOutputGrounding(

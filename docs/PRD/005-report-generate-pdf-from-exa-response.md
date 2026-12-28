@@ -14,11 +14,41 @@ Turn an Exa search response into a styled PDF, stored under `REPORTS_DIR/{reques
 | # | delivers | depends on |
 |---|---|---|
 | `005a-report-create-visual-style-template` | service scaffold, design tokens, stylesheet, chart helper, sample PDF | none |
-| `005b` parse Exa response | output schema + extractors -> a typed report model | none (coded after a) |
-| `005c` compose report | report model -> header, main content, sub-contents, footer -> PDF; the endpoint `search` calls | a, b |
-| `005d` persist report | abstract storage interface, filesystem backend, running number | c |
+| `005b-report-transform-exa-response-by-schema` | request + response -> transformation engine chosen by outputSchema -> a typed report model | `006-search-add-summary-to-article-facts` (coded after a) |
+| `005c` compose report | report model -> front page, findings, fact figures, request, appendix -> PDF; `POST /reports`, taking the search request and response | a, b |
+| `005d` persist report | abstract storage interface, filesystem backend, `report-id`, SQLite database, endpoints to find and download a report | c |
 
-Only 005a is drafted. File names and scope of b to d are settled when each is drafted.
+005a is done, 005b is drafted. File names and scope of c and d are settled when each is drafted.
+
+The summary comes from Exa, through a `summary` field in the output schema (PRD 006), so `report` calls no LLM.
+
+`search` calling the endpoint, and a webapp button for it, are changes to other services: they need their own PRDs after 005c.
+
+## Report id and database (proposal, built in 005d)
+
+**SQLite**, through Python's built-in `sqlite3`: no server, no new dependency, one file to back up. It fits
+because only the `report` service writes to it, at low volume. File: `REPORTS_DIR/reports.db`, next to the
+report folders, so the existing mount persists it.
+
+One table, `reports`:
+
+| column | type | note |
+|---|---|---|
+| `id` | INTEGER PRIMARY KEY AUTOINCREMENT | the `report-id`; also the folder name, zero-padded: `000001/report.pdf` |
+| `exa_request_id` | TEXT, indexed, may be null | link to the search: `request_id` of the response |
+| `title` | TEXT | as on the front page |
+| `request_json` | TEXT | the full search request (query, mode, objective, …) |
+| `response_json` | TEXT | the full response, so a report can be rebuilt without paying Exa again |
+| `status` | TEXT | `pending`, `done` or `failed` |
+| `created_at` | TEXT | UTC, ISO 8601 |
+
+- The database hands out the id, so two simultaneous reports cannot get the same number. This settles the
+  running-number question left open in PRD 004.
+- One search can have several reports, so `exa_request_id` is not unique.
+- Endpoints: `POST /reports` returns the `report-id`; `GET /reports?exa_request_id=…` finds the reports of a
+  search; `GET /reports/{id}/pdf` downloads one.
+- Do not run the sandbox and prod `report` services on the same folder at once: SQLite file locking is not
+  dependable across Docker Desktop's shared folders.
 
 ## Why styling is a sub-PR, and why it goes first
 
@@ -30,4 +60,5 @@ Only 005a is drafted. File names and scope of b to d are settled when each is dr
 ## Acceptance criteria
 
 - All sub-PRs are merged and their tests pass.
-- A search response sent to `report` produces a styled PDF in `REPORTS_DIR`.
+- A search request and response sent to `report` produce a styled PDF in `REPORTS_DIR`, which can be found
+  again from the Exa `request_id`.

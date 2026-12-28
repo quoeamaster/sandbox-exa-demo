@@ -51,7 +51,10 @@ def test_schema_name_returns_output_and_extracted_rows(client, fake_exa):
     res = client.post("/search", json={"query": "AI Act fines", "schema_name": "article_key_facts"})
     assert res.status_code == 200
     body = res.json()
-    assert fake_exa.calls[0][1]["output_schema"]["properties"].keys() == {"articles"}
+    sent_schema = fake_exa.calls[0][1]["output_schema"]
+    assert sent_schema["properties"].keys() == {"articles", "summary"}
+    assert sent_schema["required"] == ["articles", "summary"]
+    assert body["output"]["content"]["summary"].startswith("The AI Act sets high fines")
     assert body["output"]["grounding"][0]["confidence"] == "high"
     assert body["output"]["grounding"][0]["citations"][0]["url"] == "https://news.example.com/eu-ai-act-fines"
     assert body["extracted"]["rows"] == [
