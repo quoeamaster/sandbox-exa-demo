@@ -18,7 +18,7 @@ Turn an Exa search response into a styled PDF, stored under `REPORTS_DIR/{reques
 | `005c` compose report | report model -> front page, findings, fact figures, request, appendix -> PDF; `POST /reports`, taking the search request and response | a, b |
 | `005d` persist report | abstract storage interface, filesystem backend, `report-id`, SQLite database, endpoints to find and download a report | c |
 
-005a is done, 005b is drafted. File names and scope of c and d are settled when each is drafted.
+005a and 006 are merged. 005b is drafted and awaits approval; no code yet. File names and scope of c and d are settled when each is drafted.
 
 The summary comes from Exa, through a `summary` field in the output schema (PRD 006), so `report` calls no LLM.
 
@@ -35,7 +35,7 @@ One table, `reports`:
 | column | type | note |
 |---|---|---|
 | `id` | INTEGER PRIMARY KEY AUTOINCREMENT | the `report-id`; also the folder name, zero-padded: `000001/report.pdf` |
-| `exa_request_id` | TEXT, indexed, may be null | link to the search: `request_id` of the response |
+| `exa_request_id` | TEXT, indexed, may be null | link to the search: the response's `request_id`, e.g. `7d8a7fc6f1fc16eca0667c59b83c535f` |
 | `title` | TEXT | as on the front page |
 | `request_json` | TEXT | the full search request (query, mode, objective, …) |
 | `response_json` | TEXT | the full response, so a report can be rebuilt without paying Exa again |

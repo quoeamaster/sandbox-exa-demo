@@ -3,7 +3,7 @@
 - **Service:** `report` (Python 3.13)
 - **Status:** Draft, awaiting approval
 - **Parent:** `005-report-generate-pdf-from-exa-response`
-- **Depends on:** `006-search-add-summary-to-article-facts` (merged first)
+- **Depends on:** `006-search-add-summary-to-article-facts` (merged)
 - **Type:** sub-PRD (one PR, 4 new source files, plus tests and fixtures)
 
 ## Goal
@@ -44,16 +44,23 @@ request + response -> find engine for request.output_schema -> engine.transform(
 
 ## What the two sample responses show
 
+`docs/manual-test-attempts/`, as updated on 2026-12-28 with the `summary` field:
+
 | | `1.json` (auto) | `2.json` (deep) | consequence |
 |---|---|---|---|
-| articles / key figures | 5 / 5 | 17 / 65 | the table must span pages (005a supports it) |
-| words in all `headline_fact`s | 137 | 714 | deep exceeds 500 words: 11 of 17 findings fit |
-| articles missing from `results` | 0 | 7 | titles must also be looked up in `output.grounding` |
-| appendix length at 7pt | 7 pages | 14 pages | without `extracted`, which repeats `output.content` (8 and 17 with it) |
+| words in `summary` | 331 | 421 | both within 500 |
+| paragraphs in `summary` | 5, split by blank lines | 1 | the text is kept as is; 005c turns blank lines into paragraphs |
+| articles / key figures | 11 / 6 | 18 / 84 | the table must span pages (005a supports it) |
+| articles without key figures | 6 | 0 | `key_figures` may be empty or missing |
+| repeated article URLs | 1 | 0 | one source number per URL |
+| articles missing from `results` | 0 | 8 | titles must also be looked up in `output.grounding` |
+| articles with no title anywhere | 0 | 1 | fall back to the URL's domain |
+| words in all `headline_fact`s | 272 | 660 | without a summary, deep would exceed 500 words: 13 of 18 findings fit |
+| appendix length at 7pt | 10 pages | 17 pages | without `extracted`, which repeats `output.content` (11 and 20 with it) |
 
-Neither file holds the request (`query`, `objective`, …), so the report input must carry it.
-
-Both files predate 006, so they have no `summary`. They now cover the fallback to findings.
+- Neither file holds the request (`query`, `objective`, …), so the report input must carry it.
+- Both have a `summary`, so only the test fixtures cover the fallback to findings.
+- Both have a `request_id`: it becomes `reports.exa_request_id` in the database (005d).
 
 ## Design
 
@@ -119,7 +126,7 @@ for every schema: title, date, request, raw response.
 - **Summary:** `output.content.summary`, unchanged; blank or missing gives null. It is never cut, even if Exa
   goes over 500 words.
 - **Findings** (always filled, shown when there is no summary): whole `headline_fact`s in Exa's order until the next one would pass 500 words. The rest are
-  counted in `omitted_findings`, so the report can say "6 more findings are in the appendix".
+  counted in `omitted_findings`, so the report can say "5 more findings are in the appendix".
 - **Figures:** every key figure of every article, including articles whose finding was omitted.
 - An article without a URL or headline is skipped. Zero articles gives empty lists, not an error.
 - **Errors:** `UnsupportedSchemaError` (no schema, or no engine for it) and `MissingOutputError` (`output` is
@@ -146,7 +153,12 @@ report/tests/test_*.py
   no key figures, zero articles, a long query, both errors.
 - A schema with another name but the same shape is supported; a different shape and a text schema are not.
 - A dummy engine registered in a test is found without changing other code.
-- Run by hand on the two real samples: 5 findings / 5 figures, and 11 findings (6 omitted) / 65 figures.
+- Run by hand on the two real samples (with a made-up request):
+
+  | | summary | findings | omitted | figures | sources |
+  |---|---|---|---|---|---|
+  | `1.json` | 331 words | 11 | 0 | 6 | 10 |
+  | `2.json` | 421 words | 13 | 5 | 84 | 18 |
 - `uv run pytest` passes with no network access.
 
 ## Decisions
