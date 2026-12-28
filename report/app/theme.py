@@ -17,6 +17,7 @@ COLORS = {
     "accent-tint": "#fcf4f1",
     "surface": "#f1efed",
     "border": "#e5e2e3",
+    "exa-blue": "#1018eb",  # the Exa mark's own colour (assets/exa-mark.svg); not for text
 }
 
 # Graph fills. The order is what makes neighbours distinguishable for colour-blind readers: keep it.
@@ -27,6 +28,7 @@ SERIES_COLORS = ("#e66e5c", "#685dea", "#1b9aa8", "#982f5c", "#9c7a11")
 FONTS = {
     "heading": "Newsreader",
     "body": "Noto Sans",
+    "mono": "Noto Sans Mono",
 }
 
 
@@ -50,6 +52,7 @@ TEXT_STYLES = {
     "table": TextStyle("body", "9pt", "1.5", 400, "0", "ink"),
     "caption": TextStyle("body", "8.5pt", "1.4", 400, "0", "ink-muted"),
     "eyebrow": TextStyle("body", "8pt", "1.5", 400, "0.05em", "eyebrow"),
+    "code": TextStyle("mono", "7pt", "1.35", 400, "0", "ink"),
 }
 
 
