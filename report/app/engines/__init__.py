@@ -10,6 +10,7 @@ then add one `register(...)` call at the bottom of this module. Nothing else cha
 
 from typing import Any, Protocol
 
+from app.engines.article_key_facts import ArticleKeyFactsEngine
 from app.models import ExaRequest, ExaResponse, ReportContent
 
 
@@ -25,7 +26,10 @@ _REGISTRY: list[TransformationEngine] = []
 
 
 def register(engine: TransformationEngine) -> TransformationEngine:
-    """Add `engine` to the registry. A duplicate name raises ValueError."""
+    """Add `engine` to the registry. A duplicate name raises ValueError.
+    
+    returns the engine for convenience, so you can do `engine = register(MyEngine())`
+    """
     if any(existing.name == engine.name for existing in _REGISTRY):
         raise ValueError(f'transformation engine "{engine.name}" is already registered')
     _REGISTRY.append(engine)
@@ -33,7 +37,9 @@ def register(engine: TransformationEngine) -> TransformationEngine:
 
 
 def find_engine(schema: dict[str, Any] | None) -> TransformationEngine | None:
-    """The first registered engine that supports `schema`, else None."""
+    """The first registered engine that supports `schema`, else None.
+    This fn never raises, it returns either None OR a TransformationEngine that supports the schema.
+    """
     if not isinstance(schema, dict):
         return None
     return next((engine for engine in _REGISTRY if engine.supports(schema)), None)
@@ -44,11 +50,10 @@ def is_supported(schema: dict[str, Any] | None) -> bool:
 
 
 def names() -> list[str]:
+    '''Return the names of all registered engines, in registration order.'''
     return [engine.name for engine in _REGISTRY]
 
 
 # ---- registered engines ------------------------------------------------------------------------
-
-from app.engines.article_key_facts import ArticleKeyFactsEngine  # noqa: E402
 
 register(ArticleKeyFactsEngine())

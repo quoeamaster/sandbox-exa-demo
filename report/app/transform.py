@@ -12,6 +12,7 @@ from app.models import (
     UnsupportedSchemaError,
 )
 
+# Public API exported by `from module import *`
 __all__ = ["MissingOutputError", "UnsupportedSchemaError", "build_report", "make_title"]
 
 MAX_TITLE_LENGTH = 80
@@ -42,6 +43,7 @@ def build_report(request: ExaRequest, response: ExaResponse, generated_at: datet
         title=make_title(request.query),
         generated_at=generated_at,
         request=request,
+        # [core] The engine transforms the Exa response into a ReportContent, which is stored in the report.
         content=engine.transform(request, response),
         raw_response=response.model_dump(mode="json", exclude={"extracted"}),
     )

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app.engines.article_key_facts import MAX_REPORTED_FINDINGS_WORDS as LIMIT
 from app.models import ExaRequest, ExaResponse
 from app.transform import MissingOutputError, UnsupportedSchemaError, build_report, make_title
 
@@ -110,23 +111,23 @@ def test_long_summary_is_never_cut():
 # ---- findings word limit -----------------------------------------------------------------------
 
 
-def test_findings_stop_before_passing_500_words_and_count_the_rest():
-    hundred = " ".join(["w"] * 100)
-    articles = [{"url": f"https://s{i}.example", "headline_fact": hundred, "key_figures": [f"fig {i}"]}
-                for i in range(7)]
+def test_findings_stop_at_the_word_budget_and_count_the_rest():
+    # one-word findings: exactly LIMIT of them fit, whatever the budget is set to
+    articles = [{"url": f"https://s{i}.example", "headline_fact": "fact", "key_figures": [f"fig {i}"]}
+                for i in range(LIMIT + 2)]
     content = report_for(with_articles(articles)).content
 
-    assert len(content.findings) == 5  # exactly 500 words fit
+    assert len(content.findings) == LIMIT
     assert content.omitted_findings == 2
-    assert len(content.figures) == 7  # figures of omitted findings are kept
-    assert len(content.sources) == 7
+    assert len(content.figures) == LIMIT + 2  # figures of omitted findings are kept
+    assert len(content.sources) == LIMIT + 2
 
 
-def test_a_finding_that_would_pass_the_limit_ends_the_list():
+def test_a_finding_that_would_pass_the_budget_ends_the_list():
     articles = [
-        {"url": "https://a.example", "headline_fact": " ".join(["w"] * 450)},
+        {"url": "https://a.example", "headline_fact": " ".join(["w"] * (LIMIT - 50))},
         {"url": "https://b.example", "headline_fact": " ".join(["w"] * 60)},
-        {"url": "https://c.example", "headline_fact": "short"},
+        {"url": "https://c.example", "headline_fact": "short"},  # would fit, but the list has ended
     ]
     content = report_for(with_articles(articles)).content
     assert len(content.findings) == 1

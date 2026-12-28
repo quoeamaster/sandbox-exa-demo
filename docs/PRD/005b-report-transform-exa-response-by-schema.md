@@ -34,7 +34,7 @@ request + response -> find engine for request.output_schema -> engine.transform(
 | # | section | content |
 |---|---|---|
 | 1 | **Front page** | Exa logo watermark, title (shortened `query`), report date, mode |
-| 2 | **Summary and findings** | Exa's `summary` (about 500 words at most). If the response has none: one finding per article, up to 500 words, each ending with its source mark, e.g. `*1` |
+| 2 | **Summary and findings** | Exa's `summary` (about 500 words at most). If the response has none: one finding per article, up to 300 words (`MAX_REPORTED_FINDINGS_WORDS`), each ending with its source mark, e.g. `*1` |
 | 3 | **Fact figures** | table: key figure, source mark. Below it the source list: `*1 = title, url` |
 | 4 | **Search request** | `query` in full, `mode`, `objective`, `additional queries`, `system prompt`, `outputSchema` |
 | 5 | **Appendix: raw response from EXA** | the response as indented JSON, small monospace text |
@@ -55,7 +55,7 @@ request + response -> find engine for request.output_schema -> engine.transform(
 | repeated article URLs | 1 | 0 | one source number per URL |
 | articles missing from `results` | 0 | 8 | titles must also be looked up in `output.grounding` |
 | articles with no title anywhere | 0 | 1 | fall back to the URL's domain |
-| words in all `headline_fact`s | 272 | 660 | without a summary, deep would exceed 500 words: 13 of 18 findings fit |
+| words in all `headline_fact`s | 272 | 660 | without a summary, deep would exceed 300 words: 8 of 18 findings fit |
 | appendix length at 7pt | 10 pages | 17 pages | without `extracted`, which repeats `output.content` (11 and 20 with it) |
 
 - Neither file holds the request (`query`, `objective`, …), so the report input must carry it.
@@ -125,8 +125,11 @@ for every schema: title, date, request, raw response.
   else from `grounding`, else the URL's domain.
 - **Summary:** `output.content.summary`, unchanged; blank or missing gives null. It is never cut, even if Exa
   goes over 500 words.
-- **Findings** (always filled, shown when there is no summary): whole `headline_fact`s in Exa's order until the next one would pass 500 words. The rest are
+- **Findings** (always filled, shown when there is no summary): whole `headline_fact`s in Exa's order until the next one would pass 300 words
+  (`MAX_REPORTED_FINDINGS_WORDS`; lowered from 500 for readability). The rest are
   counted in `omitted_findings`, so the report can say "5 more findings are in the appendix".
+  This budget trims the PDF view only (`_within_word_limit_for_reporting`), not the data: the full response
+  stays in `raw_response` and is stored uncut in the database (005d, `response_json`).
 - **Figures:** every key figure of every article, including articles whose finding was omitted.
 - An article without a URL or headline is skipped. Zero articles gives empty lists, not an error.
 - **Errors:** `UnsupportedSchemaError` (no schema, or no engine for it) and `MissingOutputError` (`output` is
@@ -150,7 +153,7 @@ report/tests/test_*.py
 ## Acceptance criteria
 
 - Both fixtures give a `Report` with the expected findings, figures, sources and title.
-- Tests cover: with, without and blank `summary`, the 500-word limit and omitted count, a repeated URL, a title found only in `grounding`,
+- Tests cover: with, without and blank `summary`, the findings word budget and omitted count, a repeated URL, a title found only in `grounding`,
   no key figures, zero articles, a long query, both errors.
 - A schema with another name but the same shape is supported; a different shape and a text schema are not.
 - A dummy engine registered in a test is found without changing other code.
@@ -159,7 +162,7 @@ report/tests/test_*.py
   | | summary | findings | omitted | figures | sources |
   |---|---|---|---|---|---|
   | `1.json` | 331 words | 11 | 0 | 6 | 10 |
-  | `2.json` | 421 words | 13 | 5 | 84 | 18 |
+  | `2.json` | 421 words | 8 | 10 | 84 | 18 |
 - `uv run pytest` passes with no network access.
 - A sample report model is generated from each real sample and persisted as JSON in the report
   repository (`REPORTS_DIR/005b-samples/`, i.e. `repo-reports/005b-samples/` on the host) for reference.

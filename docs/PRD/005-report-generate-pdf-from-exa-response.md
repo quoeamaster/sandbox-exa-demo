@@ -38,7 +38,7 @@ One table, `reports`:
 | `exa_request_id` | TEXT, indexed, may be null | link to the search: the response's `request_id`, e.g. `7d8a7fc6f1fc16eca0667c59b83c535f` |
 | `title` | TEXT | as on the front page |
 | `request_json` | TEXT | the full search request (query, mode, objective, …) |
-| `response_json` | TEXT | the full response, so a report can be rebuilt without paying Exa again |
+| `response_json` | TEXT | the full response as received from `search`, uncut (every finding, even past the PDF's findings word budget), so a report can be rebuilt without paying Exa again |
 | `status` | TEXT | `pending`, `done` or `failed` |
 | `created_at` | TEXT | UTC, ISO 8601 |
 
