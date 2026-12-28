@@ -1,7 +1,7 @@
 # 005b · report · Transform Exa response by schema
 
 - **Service:** `report` (Python 3.13)
-- **Status:** Draft, awaiting approval
+- **Status:** Approved (2026-12-28)
 - **Parent:** `005-report-generate-pdf-from-exa-response`
 - **Depends on:** `006-search-add-summary-to-article-facts` (merged)
 - **Type:** sub-PRD (one PR, 4 new source files, plus tests and fixtures)
@@ -139,7 +139,8 @@ for every schema: title, date, request, raw response.
 report/app/models.py                    # input models + report model
 report/app/engines/__init__.py          # interface, registry, registers the engines
 report/app/engines/article_key_facts.py
-report/app/transform.py                 # build_report, title, errors
+report/app/transform.py                 # build_report, title; re-exports the errors
+                                        # (defined in models.py, so engines can raise them without an import cycle)
 report/tests/fixtures/                  # trimmed auto and deep samples, one with a summary
 report/tests/test_*.py
 ```
@@ -160,6 +161,8 @@ report/tests/test_*.py
   | `1.json` | 331 words | 11 | 0 | 6 | 10 |
   | `2.json` | 421 words | 13 | 5 | 84 | 18 |
 - `uv run pytest` passes with no network access.
+- A sample report model is generated from each real sample and persisted as JSON in the report
+  repository (`REPORTS_DIR/005b-samples/`, i.e. `repo-reports/005b-samples/` on the host) for reference.
 
 ## Decisions
 

@@ -1,0 +1,24 @@
+{
+  "request_id": "auto0000000000000000000000000001",
+  "mode": "auto",
+  "results": [
+    {"title": "Alpha study on remote teams", "url": "https://alpha.example/study", "published_date": "2026-11-02", "author": "A. Author", "highlights": ["Alpha highlight."]},
+    {"title": "Beta survey of managers", "url": "https://www.beta.example/survey", "published_date": null, "author": null, "highlights": []},
+    {"title": "Gamma field report", "url": "https://gamma.example/report", "published_date": null, "author": null, "highlights": []}
+  ],
+  "output": {
+    "content": {
+      "summary": "First paragraph of the summary.\n\nSecond paragraph of the summary.",
+      "articles": [
+        {"url": "https://alpha.example/study", "headline_fact": "Alpha finds teams meet less often.", "key_figures": ["30% fewer meetings", "120 teams studied"]},
+        {"url": "https://www.beta.example/survey", "headline_fact": "Beta reports managers spend more time on reviews."},
+        {"url": "https://alpha.example/study", "headline_fact": "Alpha also finds shorter meetings.", "key_figures": []},
+        {"url": "https://gamma.example/report", "headline_fact": "Gamma sees slower hiring.", "key_figures": ["hiring down 12%"]}
+      ]
+    },
+    "grounding": [
+      {"field": "articles[0].url", "citations": [{"url": "https://alpha.example/study", "title": "Alpha study on remote teams"}], "confidence": "high"}
+    ]
+  },
+  "extracted": {"rows": [{"url": "https://alpha.example/study"}]}
+}
