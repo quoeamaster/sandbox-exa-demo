@@ -1,5 +1,6 @@
-"""Endpoint tests with Exa mocked (see conftest.FakeExa). The real Exa API is never called."""
+"""Endpoint tests with Exa and the report service mocked (see conftest). Neither is ever really called."""
 
+import httpx
 import pytest
 
 from app.models import SearchRequest
@@ -86,21 +87,53 @@ def test_inline_schema_returns_output_without_extracted(client):
         {"query": "q", "include_domains": ["example.com"]},
     ],
 )
-def test_invalid_requests_never_reach_exa(client, fake_exa, payload):
+def test_invalid_requests_never_reach_exa(client, fake_exa, fake_report, payload):
     res = client.post("/search", json=payload)
     assert res.status_code == 422
     assert res.json()["detail"]
     assert fake_exa.calls == []
+    assert fake_report.calls == []
 
 
-def test_exa_failure_is_502(client, fake_exa):
+def test_exa_failure_is_502_and_only_recorded(client, fake_exa, fake_report):
     fake_exa.error = RuntimeError("rate limited")
+    res = client.post("/search", json={"query": "q"})
+    assert res.status_code == 502
+    assert res.json()["detail"] == "Exa search failed: rate limited"
+    assert fake_report.calls == [
+        ("/reports/failed-searches",
+         {"request": {"query": "q", "mode": "auto"}, "error": "Exa search failed: rate limited"})
+    ]
+
+
+def test_exa_failure_is_502_when_report_is_down(client, fake_exa, fake_report):
+    fake_exa.error = RuntimeError("rate limited")
+    fake_report.error = httpx.ConnectError("refused")
     res = client.post("/search", json={"query": "q"})
     assert res.status_code == 502
     assert "rate limited" in res.json()["detail"]
 
 
-def test_missing_api_key_is_503(monkeypatch):
+def test_completed_search_creates_a_report(client, fake_report):
+    body = client.post("/search", json={"query": "q", "schema_name": "article_key_facts"}).json()
+    assert (body.pop("report_id"), body.pop("report_error")) == (12, None)
+    [(path, sent)] = fake_report.calls
+    assert path == "/reports"
+    assert sent["response"] == body  # unchanged, without the two report fields
+    assert sent["request"]["schema_name"] == "article_key_facts"
+    assert sent["request"]["output_schema"]["required"] == ["articles", "summary"]
+
+
+def test_report_problem_does_not_fail_the_search(client, fake_report):
+    fake_report.reply = httpx.Response(422, json={"detail": "the request has no outputSchema"})
+    res = client.post("/search", json={"query": "q"})
+    assert res.status_code == 200
+    assert len(res.json()["results"]) == 2
+    assert (res.json()["report_id"], res.json()["report_error"]) == (None, "the request has no outputSchema")
+    assert [path for path, _ in fake_report.calls] == ["/reports"]  # called without a schema too
+
+
+def test_missing_api_key_is_503(monkeypatch, fake_report):
     from fastapi.testclient import TestClient
 
     from app.main import app
@@ -108,6 +141,7 @@ def test_missing_api_key_is_503(monkeypatch):
     monkeypatch.delenv("EXA_API_KEY", raising=False)
     res = TestClient(app).post("/search", json={"query": "q"})
     assert res.status_code == 503
+    assert fake_report.calls == []
 
 
 def test_build_exa_kwargs_never_adds_unrequested_fields():

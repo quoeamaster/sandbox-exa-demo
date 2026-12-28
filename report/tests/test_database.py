@@ -67,6 +67,16 @@ def test_status_changes():
     assert (record["status"], record["success"], record["failure_reason"]) == ("failed", 0, "why")
 
 
+def test_failed_search_is_told_apart_from_a_failed_report():
+    database.create_database()
+    database.mark_failed(insert(), "no schema")
+    report_id = database.insert_failed_search("q", '{"query": "q"}', "Exa search failed: 429", NOW)
+
+    with closing(sqlite3.connect(database.database_path())) as connection:
+        found = connection.execute("SELECT id FROM reports WHERE response_json = 'null'").fetchall()
+    assert found == [(report_id,)]
+
+
 @pytest.mark.parametrize("change", ["success = 1", "status = 'done'", "status = 'other'"])
 def test_status_and_success_cannot_disagree(change):
     database.create_database()

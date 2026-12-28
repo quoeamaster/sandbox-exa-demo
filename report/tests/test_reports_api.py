@@ -129,6 +129,23 @@ def test_an_existing_folder_is_not_overwritten(client, reports_dir):
     assert database.get_report(1)["status"] == "failed"
 
 
+def test_failed_search_is_recorded_without_a_report(client, reports_dir):
+    reply = client.post(
+        "/reports/failed-searches", json={"request": REQUEST, "error": "Exa search failed: rate limited"}
+    )
+
+    assert reply.status_code == 201
+    assert reply.json() == {"report_id": 1}
+    record = database.get_report(1)
+    assert (record["status"], record["success"]) == ("failed", 0)
+    assert record["failure_reason"] == "Exa search failed: rate limited"
+    assert (record["exa_request_id"], record["pdf_path"], record["response_json"]) == (None, None, "null")
+    assert json.loads(record["request_json"]) == REQUEST
+    assert [path.name for path in reports_dir.iterdir()] == ["reports.db"]
+    assert client.get("/reports/1/pdf").status_code == 404
+    assert client.get("/reports").json()[0]["report_id"] == 1
+
+
 def assert_failed_record(reply):
     record = database.get_report(1)
     assert (record["status"], record["success"]) == ("failed", 0)

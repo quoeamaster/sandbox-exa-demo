@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from exa_py import Exa
 from fastapi import Depends, FastAPI, HTTPException
 
-from app import output_schemas
+from app import output_schemas, report_client
 from app.exa_search import run_search
 from app.models import SchemaInfo, SearchRequest, SearchResponse
 from app.spa import mount_spa
@@ -69,17 +69,22 @@ def search(req: SearchRequest, make_exa: Callable[[], Exa] = Depends(exa_factory
     """Search API endpoint.
 
     Connects to the search service (Exa) and returns results, plus optional structured output if requested.
-    
+    A completed search gets a report; a search that fails at Exa is only recorded.
+
     :param req: Validated request body.
     :param make_exa: Dependency returning a factory for an Exa client. (calling exa_factory() returns a callable that returns an Exa client)
-    :returns: SearchResponse with results and optional structured output.
+    :returns: SearchResponse with results, optional structured output, and the report id (or why there is none).
     :raises HTTPException: 502 if Exa fails.
     """
     exa = make_exa()
     try:
-        return run_search(exa, req)
+        response = run_search(exa, req)
     except Exception as exc:  # surface Exa errors as a gateway error
-        raise HTTPException(status_code=502, detail=f"Exa search failed: {exc}") from exc
+        error = f"Exa search failed: {exc}"
+        report_client.record_failed_search(req, error)
+        raise HTTPException(status_code=502, detail=error) from exc
+    response.report_id, response.report_error = report_client.create_report(req, response)
+    return response
 
 
 # Serve the built SPA last so API routes win (clean-URL routes fall back to index.html).

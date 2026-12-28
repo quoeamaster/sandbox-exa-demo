@@ -89,6 +89,21 @@ def insert_report(
         return cursor.lastrowid
 
 
+def insert_failed_search(title: str, request_json: str, reason: str, created_at: datetime) -> int:
+    """Add a `failed` record for a search that failed at Exa (PRD 007) and return its id.
+
+    There is no response, so `response_json` is the JSON value `null`: this is how such records are told
+    apart from failed reports.
+    """
+    with _connect() as connection:
+        cursor = connection.execute(
+            "INSERT INTO reports (title, status, failure_reason, request_json, response_json, created_at)"
+            " VALUES (?, 'failed', ?, ?, 'null', ?)",
+            (title, reason, request_json, created_at.strftime("%Y-%m-%dT%H:%M:%SZ")),
+        )
+        return cursor.lastrowid
+
+
 def mark_done(report_id: int, pdf_path: str) -> None:
     with _connect() as connection:
         connection.execute(
