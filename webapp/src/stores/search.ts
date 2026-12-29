@@ -130,6 +130,7 @@ export const useSearchStore = defineStore('search', () => {
     const body = requestBody.value
     loading.value = true
     lastRequest.value = body
+    lastResult.value = null // hide the previous output: it must not be taken for the new one
     try {
       lastResult.value = await postSearch(body)
     } finally {

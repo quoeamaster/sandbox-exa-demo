@@ -190,45 +190,52 @@ onMounted(() => store.loadSchemas())
       </div>
     </form>
 
-    <!-- output -->
-    <section v-if="lastResult" class="space-y-4" aria-live="polite">
-      <div
-        class="flex items-start gap-2 rounded-md px-3 py-2 text-sm"
-        :class="lastResult.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'"
-      >
-        <CircleAlert v-if="!lastResult.ok" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <div>
-          <p class="font-medium">{{ summary }}</p>
-          <p v-if="!lastResult.ok" class="whitespace-pre-line">{{ lastResult.message }}</p>
-          <p v-else-if="lastResult.data.report_error" class="text-amber-600">No report: {{ lastResult.data.report_error }}</p>
-          <!-- the key gives every report a fresh button, without the error of an earlier download -->
-          <DownloadReportButton
-            v-if="lastResult.ok && lastResult.data.report_id !== null"
-            :key="lastResult.data.report_id"
-            :report-id="lastResult.data.report_id"
-            class="mt-2"
-          />
-        </div>
+    <!-- output: of the running or the last search, never of an earlier one -->
+    <section v-if="loading || lastResult" class="space-y-4" aria-live="polite">
+      <div v-if="loading" class="flex items-center gap-2 rounded-md bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700">
+        <LoaderCircle class="size-4 shrink-0 animate-spin" aria-hidden="true" />
+        Searching…{{ lastRequest?.mode === 'deep' ? ' deep mode can take a while.' : '' }}
       </div>
 
-      <JsonViewer
-        :value="lastResult.ok ? lastResult.data : (lastResult.body ?? lastResult.message)"
-        :label="lastResult.ok ? 'Response' : 'Error response'"
-        :rows="24"
-      />
-
-      <div v-if="lastRequest">
-        <button
-          type="button"
-          class="flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
-          :aria-expanded="showRequest"
-          @click="showRequest = !showRequest"
+      <template v-if="lastResult">
+        <div
+          class="flex items-start gap-2 rounded-md px-3 py-2 text-sm"
+          :class="lastResult.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'"
         >
-          <ChevronRight class="size-4 transition-transform" :class="{ 'rotate-90': showRequest }" aria-hidden="true" />
-          Request sent
-        </button>
-        <JsonViewer v-if="showRequest" class="mt-2" :value="lastRequest" label="POST /search" :rows="8" />
-      </div>
+          <CircleAlert v-if="!lastResult.ok" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <div>
+            <p class="font-medium">{{ summary }}</p>
+            <p v-if="!lastResult.ok" class="whitespace-pre-line">{{ lastResult.message }}</p>
+            <p v-else-if="lastResult.data.report_error" class="text-amber-600">No report: {{ lastResult.data.report_error }}</p>
+            <!-- the key gives every report a fresh button, without the error of an earlier download -->
+            <DownloadReportButton
+              v-if="lastResult.ok && lastResult.data.report_id !== null"
+              :key="lastResult.data.report_id"
+              :report-id="lastResult.data.report_id"
+              class="mt-2"
+            />
+          </div>
+        </div>
+
+        <JsonViewer
+          :value="lastResult.ok ? lastResult.data : (lastResult.body ?? lastResult.message)"
+          :label="lastResult.ok ? 'Response' : 'Error response'"
+          :rows="24"
+        />
+
+        <div v-if="lastRequest">
+          <button
+            type="button"
+            class="flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+            :aria-expanded="showRequest"
+            @click="showRequest = !showRequest"
+          >
+            <ChevronRight class="size-4 transition-transform" :class="{ 'rotate-90': showRequest }" aria-hidden="true" />
+            Request sent
+          </button>
+          <JsonViewer v-if="showRequest" class="mt-2" :value="lastRequest" label="POST /search" :rows="8" />
+        </div>
+      </template>
     </section>
   </div>
 </template>
