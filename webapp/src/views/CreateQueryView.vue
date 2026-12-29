@@ -3,6 +3,7 @@ import { ChevronRight, CircleAlert, LoaderCircle, Plus, RefreshCw, Search, Slide
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref } from 'vue'
 
+import DownloadReportButton from '../components/DownloadReportButton.vue'
 import JsonViewer from '../components/JsonViewer.vue'
 import { useSearchStore } from '../stores/search'
 import { ADDITIONAL_QUERIES_MAX, QUERY_MAX, TEXT_MAX, type Mode } from '../types/search'
@@ -33,12 +34,6 @@ const summary = computed(() => {
 })
 
 onMounted(() => store.loadSchemas())
-
-// Tailwind classes for form fields and labels
-// [todo] extract these to form a tailwindcss custom class instead of repeating them in multiple components (probably another PR in future)
-const field =
-  'block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400'
-const label = 'mb-1 block text-sm font-medium text-slate-700'
 </script>
 
 <template>
@@ -51,8 +46,8 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
     <form class="space-y-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm" @submit.prevent="store.submit()">
       <!-- query -->
       <div>
-        <label for="query" :class="label">Query or research prompt</label>
-        <textarea id="query" v-model="form.query" rows="4" :class="field" placeholder="e.g. Latest EU AI Act enforcement fines" />
+        <label for="query" class="form-label">Query or research prompt</label>
+        <textarea id="query" v-model="form.query" rows="4" class="form-field" placeholder="e.g. Latest EU AI Act enforcement fines" />
         <p class="mt-1 text-right text-xs" :class="form.query.trim().length > QUERY_MAX ? 'text-red-600' : 'text-slate-400'">
           {{ form.query.trim().length }} / {{ QUERY_MAX }}
         </p>
@@ -60,7 +55,7 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
 
       <!-- mode -->
       <fieldset>
-        <legend :class="label">Mode</legend>
+        <legend class="form-label">Mode</legend>
         <div class="inline-flex rounded-md border border-slate-300 p-0.5">
           <button
             v-for="m in MODES"
@@ -109,7 +104,7 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
                 <RefreshCw class="size-3" aria-hidden="true" /> Retry
               </button>
             </div>
-            <select id="schema" v-model="form.schemaName" :class="field" :disabled="schemasLoading">
+            <select id="schema" v-model="form.schemaName" class="form-field" :disabled="schemasLoading">
               <option value="">None (results only)</option>
               <option v-for="s in schemas" :key="s.name" :value="s.name">{{ s.name }} · {{ s.description }}</option>
             </select>
@@ -129,12 +124,12 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
 
           <!-- system_prompt -->
           <div>
-            <label for="system-prompt" :class="label">System prompt</label>
+            <label for="system-prompt" class="form-label">System prompt</label>
             <textarea
               id="system-prompt"
               v-model="form.systemPrompt"
               rows="2"
-              :class="field"
+              class="form-field"
               :disabled="!form.schemaName"
               :placeholder="form.schemaName ? 'Guides how the output is synthesized' : 'Pick an output schema first'"
             />
@@ -143,17 +138,17 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
 
           <!-- objective -->
           <div>
-            <label for="objective" :class="label">Objective</label>
-            <textarea id="objective" v-model="form.objective" rows="2" :class="field" placeholder="What the search should achieve" />
+            <label for="objective" class="form-label">Objective</label>
+            <textarea id="objective" v-model="form.objective" rows="2" class="form-field" placeholder="What the search should achieve" />
             <p class="mt-1 text-xs text-slate-500">Max {{ TEXT_MAX }} chars.</p>
           </div>
 
           <!-- additional_queries (deep only) -->
           <div v-if="form.mode === 'deep'">
-            <span :class="label">Additional queries</span>
+            <span class="form-label">Additional queries</span>
             <div class="space-y-2">
               <div v-for="(_, i) in form.additionalQueries" :key="i" class="flex gap-2">
-                <input v-model="form.additionalQueries[i]" type="text" :class="field" :aria-label="`Additional query ${i + 1}`" />
+                <input v-model="form.additionalQueries[i]" type="text" class="form-field" :aria-label="`Additional query ${i + 1}`" />
                 <button
                   type="button"
                   class="rounded-md border border-slate-300 px-2 text-slate-500 hover:bg-slate-100"
@@ -182,7 +177,7 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
       <div class="flex flex-wrap items-center gap-4">
         <button
           type="submit"
-          class="flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          class="btn btn-primary"
           :disabled="loading || formErrors.length > 0"
         >
           <LoaderCircle v-if="loading" class="size-4 animate-spin" aria-hidden="true" />
@@ -206,6 +201,13 @@ const label = 'mb-1 block text-sm font-medium text-slate-700'
           <p class="font-medium">{{ summary }}</p>
           <p v-if="!lastResult.ok" class="whitespace-pre-line">{{ lastResult.message }}</p>
           <p v-else-if="lastResult.data.report_error" class="text-amber-600">No report: {{ lastResult.data.report_error }}</p>
+          <!-- the key gives every report a fresh button, without the error of an earlier download -->
+          <DownloadReportButton
+            v-if="lastResult.ok && lastResult.data.report_id !== null"
+            :key="lastResult.data.report_id"
+            :report-id="lastResult.data.report_id"
+            class="mt-2"
+          />
         </div>
       </div>
 

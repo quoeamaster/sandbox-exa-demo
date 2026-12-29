@@ -44,35 +44,61 @@ export function describeDetail(detail: unknown): string | null {
   return null
 }
 
-export async function requestJson<T>(path: string, init: RequestInit = {}): Promise<ApiResult<T>> {
+/** A downloaded file. */
+export interface ApiFile {
+  blob: Blob
+  filename: string
+}
+
+export function requestJson<T>(path: string, init: RequestInit = {}): Promise<ApiResult<T>> {
+  return request(path, init, 'application/json', async (res) => parseBody(await res.text()) as T)
+}
+
+/** Get a file, under the name the server gives it (`Content-Disposition`), else `fallbackName`. */
+export function requestFile(path: string, fallbackName: string): Promise<ApiResult<ApiFile>> {
+  return request(path, {}, '*/*', async (res) => ({
+    blob: await res.blob(),
+    filename: /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName,
+  }))
+}
+
+async function request<T>(
+  path: string,
   // maybe bad naming convention here, but `init` is actually a state object that encapsulates the http-request
   // eg.
   // - method = GET | POST (browser only supports GET or POST, real REST api supports PUT | PATCH | DELETE etc)
   // - body = payload for this request
+  init: RequestInit,
+  accept: string,
+  /** Reads the body of a successful response. */
+  read: (res: Response) => Promise<T>,
+): Promise<ApiResult<T>> {
   const started = performance.now()
   const elapsed = () => Math.round(performance.now() - started)
 
   let res: Response
+  let body: unknown
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
-      headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+      headers: { Accept: accept, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     })
+    if (res.ok) return { ok: true, status: res.status, data: await read(res), elapsedMs: elapsed() }
+    body = parseBody(await res.text())
   } catch {
+    // no connection, or it was lost while reading the body
     return { ok: false, status: null, elapsedMs: elapsed(), message: 'search service unreachable', body: null }
   }
-
-  const text = await res.text()
-  let body: unknown = text
-  try {
-    body = text ? JSON.parse(text) : null
-  } catch {
-    // not JSON (e.g. a proxy error page): keep the raw text
-  }
-
-  if (res.ok) return { ok: true, status: res.status, elapsedMs: elapsed(), data: body as T }
 
   const detail = body && typeof body === 'object' && 'detail' in body ? (body as { detail: unknown }).detail : body
   const message = describeDetail(detail) ?? `${res.status} ${res.statusText}`.trim()
   return { ok: false, status: res.status, elapsedMs: elapsed(), message, body }
+}
+
+function parseBody(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : null
+  } catch {
+    return text // not JSON (e.g. a proxy error page): keep the raw text
+  }
 }

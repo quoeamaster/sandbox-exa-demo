@@ -56,6 +56,13 @@ def test_recording_a_failed_search_never_raises(fake_report):
     assert [path for path, _ in fake_report.calls] == ["/reports/failed-searches"] * 2
 
 
+def test_fetch_pdf_uses_the_configured_url(fake_report, monkeypatch):
+    monkeypatch.setenv("REPORT_URL", "http://report:8001/")
+    fake_report.reply = httpx.Response(200, content=b"%PDF", headers={"content-type": "application/pdf"})
+    assert report_client.fetch_pdf(12) == (b"%PDF", "attachment")
+    assert fake_report.urls == ["http://report:8001/reports/12/pdf"]
+
+
 def test_request_body_leaves_out_unset_fields_and_resolves_the_schema():
     assert report_client.request_body(REQUEST) == {"query": "q", "mode": "auto"}
     body = report_client.request_body(SearchRequest(query="q", schema_name="article_key_facts"))

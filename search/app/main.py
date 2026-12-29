@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from exa_py import Exa
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 
 from app import output_schemas, report_client
 from app.exa_search import run_search
@@ -85,6 +85,19 @@ def search(req: SearchRequest, make_exa: Callable[[], Exa] = Depends(exa_factory
         raise HTTPException(status_code=502, detail=error) from exc
     response.report_id, response.report_error = report_client.create_report(req, response)
     return response
+
+
+@app.get("/reports/{report_id}/pdf", response_class=Response)
+def download_report(report_id: int) -> Response:
+    """Pass a report's PDF through from the internal `report` service. Never calls Exa.
+
+    :raises HTTPException: 404 if there is no such PDF, 502 if the report service gives no usable answer.
+    """
+    try:
+        pdf, disposition = report_client.fetch_pdf(report_id)
+    except report_client.ReportError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": disposition})
 
 
 # Serve the built SPA last so API routes win (clean-URL routes fall back to index.html).
