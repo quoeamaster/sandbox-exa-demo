@@ -43,13 +43,16 @@ def request_rows(report: Report) -> list[tuple[str, str | list[str]]]:
     The outputSchema is not a row: it is shown as JSON below the list.
     """
     request = report.request
+    schema_name = request.schema_name or ""
+    if request.schema_id is not None:  # names of saved schemas may repeat, the number does not
+        schema_name = f"{schema_name} (#{request.schema_id})".strip()
     rows: list[tuple[str, str | list[str]]] = [
         ("Query", request.query),
         ("Mode", request.mode),
         ("Objective", request.objective or ""),
         ("Additional queries", [query for query in request.additional_queries or [] if query.strip()]),
         ("System prompt", request.system_prompt or ""),
-        ("Schema name", request.schema_name or ""),
+        ("Schema name", schema_name),
     ]
     return [(label, value) for label, value in rows if value and (not isinstance(value, str) or value.strip())]
 

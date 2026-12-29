@@ -83,6 +83,12 @@ def test_inline_schema_returns_output_without_extracted(client):
         {"query": "q", "system_prompt": "s"},
         {"query": "q", "output_schema": SCHEMA, "schema_name": "article_key_facts"},
         {"query": "q", "schema_name": "nope"},
+        {"query": "q", "schema_id": 1, "schema_name": "article_key_facts"},
+        {"query": "q", "schema_id": 1, "output_schema": SCHEMA},
+        {"query": "q", "schema_id": 0},
+        {"query": "q", "schema_id": 2**63},
+        {"query": "q", "schema_id": "1"},
+        {"query": "q", "output_schema": {"type": "object", "properties": {"a": {"type": "object", "properties": ["x"]}}}},
         {"query": "q", "output_schema": {"type": "object"}},
         {"query": "q", "include_domains": ["example.com"]},
     ],
@@ -167,3 +173,59 @@ def test_failing_extractor_does_not_fail_the_search(client, monkeypatch):
     assert res.status_code == 200
     assert res.json()["output"] is not None
     assert res.json()["extracted"] is None
+
+
+# ---- saved schemas (PRD 011b) ----------------------------------------------------------------
+
+SAVED = {"id": 12, "name": "my_schema", "description": "d", "recommended_mode": "auto", "schema": SCHEMA}
+
+
+def test_search_with_a_saved_schema(client, fake_exa, fake_report):
+    fake_report.replies["GET", "/schemas/12"] = httpx.Response(200, json=SAVED)
+    res = client.post("/search", json={"query": "q", "schema_id": 12, "system_prompt": "s"})
+    assert res.status_code == 200
+    assert (res.json()["report_id"], res.json()["extracted"]) == (12, None)
+    assert fake_exa.calls[0][1]["output_schema"] == SCHEMA
+    assert [path for path, _ in fake_report.calls] == ["/schemas/12", "/reports"]
+    assert fake_report.calls[1][1]["request"] == {
+        "query": "q", "mode": "auto", "system_prompt": "s",
+        "schema_id": 12, "schema_name": "my_schema", "output_schema": SCHEMA,
+    }
+
+
+def test_a_saved_schema_never_uses_the_extractor_of_a_built_in_one(client, fake_report):
+    fake_report.replies["GET", "/schemas/12"] = httpx.Response(200, json=SAVED | {"name": "article_key_facts"})
+    body = client.post("/search", json={"query": "q", "schema_id": 12}).json()
+    assert body["output"]["content"]["articles"]
+    assert body["extracted"] is None
+
+
+def test_exa_failure_with_a_saved_schema_is_recorded(client, fake_exa, fake_report):
+    fake_report.replies["GET", "/schemas/12"] = httpx.Response(200, json=SAVED)
+    fake_exa.error = RuntimeError("rate limited")
+    assert client.post("/search", json={"query": "q", "schema_id": 12}).status_code == 502
+    path, sent = fake_report.calls[1]
+    assert path == "/reports/failed-searches"
+    assert (sent["request"]["schema_id"], sent["request"]["output_schema"]) == (12, SCHEMA)
+
+
+def test_unknown_or_deleted_schema_id_is_422_before_exa(client, fake_exa, fake_report):
+    fake_report.reply = httpx.Response(404, json={"detail": "output schema 12 does not exist"})
+    res = client.post("/search", json={"query": "q", "schema_id": 12})
+    assert (res.status_code, res.json()["detail"]) == (422, "schema_id: output schema 12 does not exist")
+    assert fake_exa.calls == []
+
+
+@pytest.mark.parametrize("problem", [httpx.ConnectError("x"), httpx.ReadTimeout("x"), httpx.Response(500)])
+def test_report_problem_before_the_search_is_502_without_exa(client, fake_exa, fake_report, problem):
+    if isinstance(problem, Exception):
+        fake_report.error = problem
+    else:
+        fake_report.reply = problem
+    assert client.post("/search", json={"query": "q", "schema_id": 12}).status_code == 502
+    assert fake_exa.calls == []
+
+
+def test_an_unfetched_schema_is_never_ignored():
+    with pytest.raises(RuntimeError, match="not fetched"):
+        build_exa_kwargs(SearchRequest(query="q", schema_id=12))

@@ -85,24 +85,21 @@ class FakeReport:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.urls: list[str] = []
+        self.methods: list[str] = []
         self.reply = httpx.Response(201, json={"report_id": 12})
+        self.replies: dict[tuple[str, str], httpx.Response] = {}  # (method, path) -> instead of `reply`
         self.error: Exception | None = None
 
-    def post(self, url: str, json: Any, **_: Any) -> httpx.Response:
+    def request(self, method: str, url: str, json: Any = None, **_: Any) -> httpx.Response:
+        path = httpx.URL(url).path
         self.urls.append(url)
-        self.calls.append((httpx.URL(url).path, _as_sent(json)))
-        return self._answer("POST", url)
-
-    def get(self, url: str, **_: Any) -> httpx.Response:
-        self.urls.append(url)
-        self.calls.append((httpx.URL(url).path, None))
-        return self._answer("GET", url)
-
-    def _answer(self, method: str, url: str) -> httpx.Response:
+        self.methods.append(method)
+        self.calls.append((path, _as_sent(json)))
         if self.error is not None:
             raise self.error
-        self.reply.request = httpx.Request(method, url)
-        return self.reply
+        reply = self.replies.get((method, path), self.reply)
+        reply.request = httpx.Request(method, url)
+        return reply
 
 
 def _as_sent(body: Any) -> Any:
@@ -115,8 +112,7 @@ def fake_report(monkeypatch) -> FakeReport:
     """Used by every test, so none can reach a running report service."""
     monkeypatch.delenv("REPORT_URL", raising=False)
     fake = FakeReport()
-    monkeypatch.setattr(httpx, "post", fake.post)
-    monkeypatch.setattr(httpx, "get", fake.get)
+    monkeypatch.setattr(httpx, "request", fake.request)
     return fake
 
 

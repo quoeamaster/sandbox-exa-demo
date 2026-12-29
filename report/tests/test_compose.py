@@ -271,3 +271,9 @@ def test_sample_command_writes_pdf_and_html(tmp_path):
     html = (tmp_path / "out" / "auto.html").read_text()
     assert "<style>" in html
     assert "<h2>Findings</h2>" in html  # --no-summary
+
+
+def test_a_saved_schema_is_shown_with_its_number():
+    raw = with_articles([{"url": "https://a.example", "headline_fact": "A"}])
+    assert "my_schema (#12)" in compose_html(make_report(raw, schema_name="my_schema", schema_id=12))
+    assert "(#" not in compose_html(make_report(raw))

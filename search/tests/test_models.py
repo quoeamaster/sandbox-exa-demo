@@ -60,7 +60,7 @@ def test_unknown_schema_name_rejected():
 
 
 def test_output_schema_and_schema_name_are_exclusive():
-    with pytest.raises(ValidationError, match="not both"):
+    with pytest.raises(ValidationError, match="only one of"):
         SearchRequest(query="q", output_schema=SCHEMA, schema_name="article_key_facts")
 
 
