@@ -1,0 +1,55 @@
+{
+  "request": {
+    "query": "Which robotics start-ups raised money this quarter?",
+    "mode": "deep",
+    "schema_name": "company_funding",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "summary": {"type": "string"},
+        "companies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "url": {"type": "string"},
+              "funding": {"type": "string"},
+              "founders": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "verdict": {"type": "string"},
+        "deal_count": {"type": "integer"},
+        "is_growing": {"type": "boolean"},
+        "outlook": {"type": "object", "properties": {"next_year": {"type": "string"}, "main_risk": {"type": "string"}}},
+        "openQuestions": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "response": {
+    "request_id": "deep0000000000000000000000000011",
+    "mode": "deep",
+    "results": [{"title": "Acme raises $12M", "url": "https://acme.example/news"}],
+    "output": {
+      "content": {
+        "summary": "Investors favour warehouse robots.\n\nEarly rounds are smaller than last year.",
+        "companies": [
+          {"name": "Acme", "url": "https://acme.example/news", "funding": "$12M", "founders": ["A. Doe", "B. Roe"]},
+          {"name": "Globex", "url": "https://www.globex.example/", "funding": null, "founders": ["C. Poe"]},
+          {"name": "Acme Labs", "url": "https://acme.example/news", "funding": "$3M", "founders": []}
+        ],
+        "verdict": "The market is consolidating.",
+        "deal_count": 3,
+        "is_growing": false,
+        "outlook": {"next_year": "Fewer but larger rounds.", "main_risk": " "},
+        "openQuestions": ["Who buys first?", "", "Will prices fall?"],
+        "not_in_schema": "only in the appendix"
+      },
+      "grounding": [
+        {"field": "companies[1].url", "citations": [{"url": "https://www.globex.example/", "title": "Globex home"}]},
+        {"field": "verdict", "citations": [{"url": "https://market.example/q4", "title": "Robotics in Q4"}]}
+      ]
+    }
+  }
+}

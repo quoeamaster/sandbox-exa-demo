@@ -177,8 +177,8 @@ def test_no_schema_is_unsupported():
         report_for(load("auto.json"), output_schema=None, schema_name=None)
 
 
-def test_unknown_shape_is_unsupported():
-    schema = {"type": "object", "properties": {"companies": {"type": "array", "items": {"type": "string"}}}}
+def test_malformed_schema_is_unsupported():
+    schema = {"type": "object", "properties": {}}
     with pytest.raises(UnsupportedSchemaError):
         report_for(load("auto.json"), output_schema=schema)
 
@@ -194,9 +194,7 @@ def test_missing_output(output):
         report_for(raw)
 
 
-def test_same_shape_with_other_name_and_extra_properties_works():
+def test_same_shape_with_other_name_works():
     schema = copy.deepcopy(SCHEMA)
-    schema["properties"]["articles"]["items"]["properties"]["author"] = {"type": "string"}
-    schema["properties"]["region"] = {"type": "string"}
     report = report_for(load("auto.json"), schema_name="my_custom_schema", output_schema=schema)
     assert len(report.content.findings) == 4

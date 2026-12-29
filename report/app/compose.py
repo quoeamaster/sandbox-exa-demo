@@ -67,6 +67,7 @@ def report_context(report: Report) -> dict[str, Any]:
         "findings": content.findings,
         "omitted_findings": content.omitted_findings,
         "figures": content.figures,
+        "sections": content.sections,
         "sources": content.sources,
         "request_rows": request_rows(report),
         "output_schema": as_json(report.request.output_schema) if report.request.output_schema else "",

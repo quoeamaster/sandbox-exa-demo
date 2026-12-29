@@ -12,14 +12,30 @@
     <sup class="mark"><a href="#source-{{ number }}">*{{ number }}</a></sup>
   {%- endmacro %}
 
-  {% if summary or findings %}
+  {# A value of a generic section. No line breaks around it: they would show in the PDF. #}
+  {% macro show_entry(entry) -%}
+    {% if entry.source %}{{ source_mark(entry.source) }}{% else %}{{ entry.text }}{% endif %}
+  {%- endmacro %}
+  {% macro show_value(value) -%}
+    {% if value | length == 1 %}{{ show_entry(value[0]) }}
+    {%- else %}{% for entry in value %}<span class="line">{{ show_entry(entry) }}</span>{% endfor %}{% endif %}
+  {%- endmacro %}
+  {% macro show_fields(rows) -%}
+    <dl class="fields">
+      {% for row in rows %}<dt>{{ row.label }}</dt>
+      <dd>{{ show_value(row.value) }}</dd>
+      {% endfor %}
+    </dl>
+  {%- endmacro %}
+
+  {% if summary or findings or sections %}
   <section class="part" id="summary">
     <p class="eyebrow">Results</p>
     {% if summary %}
     <h2>Summary</h2>
     {% for paragraph in summary %}<p>{{ paragraph }}</p>
     {% endfor %}
-    {% else %}
+    {% elif findings %}
     <h2>Findings</h2>
     <ol class="findings">
       {% for finding in findings %}<li>{{ finding.text }}&nbsp;{{ source_mark(finding.source) }}</li>
@@ -29,13 +45,37 @@
     <p class="note">{{ omitted_findings }} more finding{{ "s are" if omitted_findings > 1 else " is" }} in the appendix.</p>
     {% endif %}
     {% endif %}
+    {% for section in sections %}
+    <div class="result">
+      <h2>{{ section.title }}</h2>
+      {% if section.kind == "fields" %}
+      {{ show_fields(section.rows) }}
+      {% elif section.kind == "list" %}
+      <ul class="entries">
+        {% for entry in section.entries %}<li>{{ show_entry(entry) }}</li>
+        {% endfor %}
+      </ul>
+      {% elif section.kind == "table" %}
+      <table>
+        <thead><tr>{% for column in section.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in section.rows %}<tr>{% for value in row %}<td>{{ show_value(value) if value else "–" }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% elif section.kind == "blocks" %}
+      {% for block in section.blocks %}<div class="block">{{ show_fields(block) }}</div>
+      {% endfor %}
+      {% endif %}
+    </div>
+    {% endfor %}
   </section>
   {% endif %}
 
   {% if figures or sources %}
   <section class="part" id="figures">
     <p class="eyebrow">Evidence</p>
-    <h2>Fact figures</h2>
+    <h2>{{ "Fact figures" if figures else "Sources" }}</h2>
     {% if figures %}
     <table class="figures">
       <thead><tr><th>Key figure</th><th class="number">Source</th></tr></thead>
@@ -46,7 +86,7 @@
     </table>
     {% endif %}
     {% if sources %}
-    <h3>Sources</h3>
+    {% if figures %}<h3>Sources</h3>{% endif %}
     <ol class="sources">
       {% for source in sources %}<li id="source-{{ source.number }}"><span class="mark">*{{ source.number }}</span>
         <span class="source-title">{{ source.title }}</span>
