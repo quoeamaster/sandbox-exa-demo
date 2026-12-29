@@ -5,6 +5,7 @@ import type { ApiResult } from '../api/client'
 import { createSchema, deleteSchema, getSchemas, postSearch, updateSchema } from '../api/search'
 import {
   ADDITIONAL_QUERIES_MAX,
+  DEFAULT_SCHEMA_NAME,
   QUERY_MAX,
   TEXT_MAX,
   type Mode,
@@ -44,6 +45,12 @@ export const useSearchStore = defineStore('search', () => {
 
   const selectedSchema = computed(() => schemas.value.find((s) => schemaKey(s) === form.schemaKey) ?? null)
 
+  const defaultSchema = computed(() => schemas.value.find((s) => s.id === null && s.name === DEFAULT_SCHEMA_NAME) ?? null)
+  /** Pick the default once the list is there. False after that, so that `None` picked by the user is kept. */
+  const defaultPending = ref(true)
+  /** The default is about to be selected: a search now would go out, and be paid, without it. */
+  const waitingForDefault = computed(() => defaultPending.value && (schemasLoading.value || !schemasError.value))
+
   /** `select`: key of the schema to pick once the list is loaded. */
   async function loadSchemas(force = false, select?: string) {
     // If already loading, OR 
@@ -62,16 +69,22 @@ export const useSearchStore = defineStore('search', () => {
       schemasError.value = null
       schemasLoaded.value = true
       if (select) form.schemaKey = select
+      // a STALE pick must NOT be sent (e.g. the schema was deleted): use the default instead
+      const stale = form.schemaKey !== '' && !selectedSchema.value
+      if (stale || (defaultPending.value && !select)) {
+        form.schemaKey = defaultSchema.value ? schemaKey(defaultSchema.value) : ''
+      }
+      defaultPending.value = false
     } else {
       schemas.value = []
       // schemasError could be...
       // - "422: ..." (HTTP status + message)
       // - "..." (message only)
       schemasError.value = result.status ? `${result.status}: ${result.message}` : result.message
+      // the pick is lost with the list: after a successful Retry the default takes its place
+      if (form.schemaKey) defaultPending.value = true
+      form.schemaKey = ''
     }
-    // a STALE pick must NOT be sent 
-    // (e.g. previous schema pick is VALID, but now it is NOT, hence reset the form.schemaKey to ``)
-    if (!selectedSchema.value) form.schemaKey = ''
   }
 
   /** Save a new schema (`id` null) or update a saved one, then reload the list and select it. */
@@ -82,7 +95,7 @@ export const useSearchStore = defineStore('search', () => {
     return result
   }
 
-  /** Delete a saved schema and reload the list, which selects `None` if it was selected. */
+  /** Delete a saved schema and reload the list, which selects the default if it was selected. */
   async function removeSchema(id: number): Promise<ApiResult<null>> {
     const result = await deleteSchema(id)
     if (result.ok || listMayBeStale(result.status)) await loadSchemas(true)
@@ -125,9 +138,13 @@ export const useSearchStore = defineStore('search', () => {
     return body
   })
 
-  /** How many optional parameters will be sent (badge on the collapsed section). */
+  /** How many optional parameters the user has set (badge on the collapsed section). */
   const OPTIONAL_KEYS = ['schema_name', 'schema_id', 'system_prompt', 'objective', 'additional_queries'] as const
-  const optionalCount = computed(() => OPTIONAL_KEYS.filter((key) => key in requestBody.value).length)
+  const optionalCount = computed(() => {
+    const count = OPTIONAL_KEYS.filter((key) => key in requestBody.value).length
+    const isDefault = selectedSchema.value !== null && selectedSchema.value === defaultSchema.value
+    return isDefault ? count - 1 : count // the default schema was not set by the user
+  })
 
   /** Client-side checks, so obviously bad requests are not sent. The backend still validates. */
   const formErrors = computed(() => {
@@ -161,7 +178,7 @@ export const useSearchStore = defineStore('search', () => {
   const lastResult = ref<ApiResult<SearchResponse> | null>(null)
 
   async function submit() {
-    if (loading.value || formErrors.value.length) return
+    if (loading.value || waitingForDefault.value || formErrors.value.length) return
     const body = requestBody.value
     loading.value = true
     lastRequest.value = body
@@ -183,6 +200,7 @@ export const useSearchStore = defineStore('search', () => {
     schemasLoading,
     schemasError,
     selectedSchema,
+    waitingForDefault,
     loadSchemas,
     saveSchema,
     removeSchema,

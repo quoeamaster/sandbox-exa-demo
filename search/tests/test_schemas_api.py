@@ -45,6 +45,13 @@ def test_lists_article_key_facts_with_its_schema(schemas_client):
     assert "summary" in entry["schema"]["required"]
 
 
+def test_lists_text_briefing_the_default_of_the_webapp(schemas_client):
+    [entry] = [s for s in schemas_client.get("/schemas").json() if s["name"] == "text_briefing"]
+    assert entry["schema"]["type"] == "text"
+    assert "500 words" in entry["schema"]["description"]
+    assert (entry["id"], entry["recommended_mode"], entry["has_extractor"]) == (None, "auto", False)
+
+
 def test_lists_are_sorted_and_flag_missing_extractor(schemas_client, monkeypatch):
     extra = output_schemas.OutputSchemaDef(
         name="aaa_text_summary",
@@ -77,8 +84,9 @@ def test_saved_schemas_follow_the_built_in_ones(schemas_client, fake_report):
     newer = STORED | {"id": 13}  # the same name twice
     fake_report.replies["GET", "/schemas"] = httpx.Response(200, json=[newer, STORED])
     body = schemas_client.get("/schemas").json()
-    assert [s["id"] for s in body] == [None, 13, 12]
-    assert body[2] == ENTRY
+    built_in = [None] * len(output_schemas.names())
+    assert [s["id"] for s in body] == [*built_in, 13, 12]
+    assert body[-1] == ENTRY
 
 
 @pytest.mark.parametrize(
