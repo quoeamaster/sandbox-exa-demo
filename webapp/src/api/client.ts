@@ -66,7 +66,7 @@ async function request<T>(
   path: string,
   // maybe bad naming convention here, but `init` is actually a state object that encapsulates the http-request
   // eg.
-  // - method = GET | POST (browser only supports GET or POST, real REST api supports PUT | PATCH | DELETE etc)
+  // - method = GET | POST | PUT | DELETE
   // - body = payload for this request
   init: RequestInit,
   accept: string,

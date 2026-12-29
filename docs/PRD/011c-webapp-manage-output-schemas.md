@@ -1,10 +1,10 @@
 # 011c · webapp · Manage output schemas
 
 - **Service:** `webapp` (Vue 3, Tailwind CSS v4)
-- **Status:** Approved (2026-12-29)
+- **Status:** Approved (2026-12-29); clarified the same day after 011b was merged (rules 3, 7, 9, 10 and Files)
 - **Parent:** `011-search-create-custom-output-schemas`
 - **Depends on:** `011b-search-save-schemas-in-sqlite`
-- **Type:** sub-PRD (one PR, about 7 source files)
+- **Type:** sub-PRD (one PR, about 8 source files)
 
 ## Goal
 
@@ -53,7 +53,8 @@ the selected schema, and can search with it right away. Saved schemas can be edi
    | **Schema (JSON)** | starter example | copied, indented | current value, indented |
 
    The title says what Save will do: `New schema`, `New schema, copied from #12` or `Edit schema #12`. A name may repeat an
-   existing one.
+   existing one. Name and description stop at the limits of 011b (64 and 200 characters); a long name is shortened
+   to make room for `_copy`.
 
 4. Starter example, small but showing a text field and a list:
 
@@ -87,13 +88,17 @@ the selected schema, and can search with it right away. Saved schemas can be edi
      of 011b. The message names the field, e.g. `articles[].price`.
 
    **Save** also needs a name and a description.
-7. While saving, the button shows a spinner and cannot be pressed twice.
+7. While saving, the button shows a spinner and cannot be pressed twice; the fields are locked and the popup cannot be
+   closed, so the answer is always seen.
 8. **On success** the popup closes, the list is loaded again, and the new or edited schema is selected, with its
    current JSON shown below the list. The rest of the form stays as it was.
 9. **On failure** the popup stays open with everything typed, and shows the reason. If the
-   schema was deleted meanwhile, e.g. in another tab, the text can still be copied out.
+   schema was deleted meanwhile, e.g. in another tab, the text can still be copied out. If `search` or `report` gave no
+   usable answer, the schema may have been saved anyway: the popup says so, because saving again could create it twice.
+   In both cases the list behind the popup is loaded again.
 10. It closes with **Cancel**, its close button and Esc. If something was changed, the browser first asks whether to
    discard it. A click outside does **not** close it, unlike the Source popup, so typed text is not lost by accident.
+    Without a change it closes at once.
 11. It has the look and fade of the Source popup of the History page. The shared frame moves into one component
     used by both; the Source popup behaves as before.
 
@@ -111,7 +116,8 @@ webapp/src/components/ModalDialog.vue          # new: shared popup frame, taken 
 webapp/src/components/RecordSourceDialog.vue   # uses ModalDialog
 webapp/src/views/CreateQueryView.vue           # the four buttons, numbers in the list, delete
 webapp/src/stores/search.ts                    # save, update, delete; reload the list, select
-webapp/src/api/search.ts, types/search.ts      # POST, PUT, DELETE /schemas
+webapp/src/api/search.ts, types/search.ts      # POST, PUT, DELETE /schemas; id, schema_id
+webapp/src/api/client.ts                       # only a comment that is no longer true
 ```
 
 No new dependency. The Vite proxy already covers `/schemas`.

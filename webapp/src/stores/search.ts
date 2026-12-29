@@ -2,16 +2,27 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 
 import type { ApiResult } from '../api/client'
-import { getSchemas, postSearch } from '../api/search'
+import { createSchema, deleteSchema, getSchemas, postSearch, updateSchema } from '../api/search'
 import {
   ADDITIONAL_QUERIES_MAX,
   QUERY_MAX,
   TEXT_MAX,
   type Mode,
   type SchemaInfo,
+  type SchemaInput,
   type SearchRequest,
   type SearchResponse,
 } from '../types/search'
+
+/** Identifies a schema in the list: names may repeat, so a saved schema goes by its number. */
+export function schemaKey(schema: SchemaInfo): string {
+  return schema.id === null ? `name:${schema.name}` : `id:${schema.id}`
+}
+
+/** No usable answer from `search` or `report`: a change may have been made or not. */
+export function isUnconfirmed(status: number | null): boolean {
+  return status === null || status === 500 || status === 502 || status === 504
+}
 
 /** The create-query form, the schema list and the last search. Kept while navigating between views. */
 export const useSearchStore = defineStore('search', () => {
@@ -19,7 +30,7 @@ export const useSearchStore = defineStore('search', () => {
   const form = reactive({
     query: '',
     mode: 'auto' as Mode,
-    schemaName: '', // '' = none
+    schemaKey: '', // see schemaKey(); '' = none
     systemPrompt: '',
     objective: '',
     additionalQueries: [''] as string[],
@@ -31,9 +42,10 @@ export const useSearchStore = defineStore('search', () => {
   const schemasError = ref<string | null>(null)
   const schemasLoaded = ref(false)
 
-  const selectedSchema = computed(() => schemas.value.find((s) => s.name === form.schemaName) ?? null)
+  const selectedSchema = computed(() => schemas.value.find((s) => schemaKey(s) === form.schemaKey) ?? null)
 
-  async function loadSchemas(force = false) {
+  /** `select`: key of the schema to pick once the list is loaded. */
+  async function loadSchemas(force = false, select?: string) {
     // If already loading, OR 
     // already loaded and NOT forced, 
     // 
@@ -49,6 +61,7 @@ export const useSearchStore = defineStore('search', () => {
       schemas.value = result.data
       schemasError.value = null
       schemasLoaded.value = true
+      if (select) form.schemaKey = select
     } else {
       schemas.value = []
       // schemasError could be...
@@ -57,8 +70,28 @@ export const useSearchStore = defineStore('search', () => {
       schemasError.value = result.status ? `${result.status}: ${result.message}` : result.message
     }
     // a STALE pick must NOT be sent 
-    // (e.g. previous schema pick is VALID, but now it is NOT, hence reset the form.schemaName to ``)
-    if (!selectedSchema.value) form.schemaName = '' 
+    // (e.g. previous schema pick is VALID, but now it is NOT, hence reset the form.schemaKey to ``)
+    if (!selectedSchema.value) form.schemaKey = ''
+  }
+
+  /** Save a new schema (`id` null) or update a saved one, then reload the list and select it. */
+  async function saveSchema(id: number | null, input: SchemaInput): Promise<ApiResult<SchemaInfo>> {
+    const result = id === null ? await createSchema(input) : await updateSchema(id, input)
+    if (result.ok) await loadSchemas(true, schemaKey(result.data))
+    else if (listMayBeStale(result.status)) await loadSchemas(true)
+    return result
+  }
+
+  /** Delete a saved schema and reload the list, which selects `None` if it was selected. */
+  async function removeSchema(id: number): Promise<ApiResult<null>> {
+    const result = await deleteSchema(id)
+    if (result.ok || listMayBeStale(result.status)) await loadSchemas(true)
+    return result
+  }
+
+  /** After a failed change: the schema is gone (404), or it is unknown whether the change was made. */
+  function listMayBeStale(status: number | null) {
+    return status === 404 || isUnconfirmed(status)
   }
 
   // ---- request body (mirrors the backend rules) ----------------------------------------------
@@ -71,9 +104,11 @@ export const useSearchStore = defineStore('search', () => {
     const objective = form.objective.trim()
     if (objective) body.objective = objective
     
-    // set schema_name and system_prompt (only if schema_name is set)
-    if (form.schemaName) {
-      body.schema_name = form.schemaName
+    // set schema_id (saved) or schema_name (built-in), and system_prompt (only with a schema)
+    const schema = selectedSchema.value
+    if (schema) {
+      if (schema.id !== null) body.schema_id = schema.id
+      else body.schema_name = schema.name
 
       const systemPrompt = form.systemPrompt.trim()
       if (systemPrompt) body.system_prompt = systemPrompt // backend: only with a schema
@@ -91,7 +126,7 @@ export const useSearchStore = defineStore('search', () => {
   })
 
   /** How many optional parameters will be sent (badge on the collapsed section). */
-  const OPTIONAL_KEYS = ['schema_name', 'system_prompt', 'objective', 'additional_queries'] as const
+  const OPTIONAL_KEYS = ['schema_name', 'schema_id', 'system_prompt', 'objective', 'additional_queries'] as const
   const optionalCount = computed(() => OPTIONAL_KEYS.filter((key) => key in requestBody.value).length)
 
   /** Client-side checks, so obviously bad requests are not sent. The backend still validates. */
@@ -101,7 +136,7 @@ export const useSearchStore = defineStore('search', () => {
     if (!query) errors.push('Enter a query.')
     if (query.length > QUERY_MAX) errors.push(`The query is longer than ${QUERY_MAX} characters.`)
     if (form.objective.trim().length > TEXT_MAX) errors.push(`The objective is longer than ${TEXT_MAX} characters.`)
-    if (form.schemaName && form.systemPrompt.trim().length > TEXT_MAX)
+    if (form.schemaKey && form.systemPrompt.trim().length > TEXT_MAX)
       errors.push(`The system prompt is longer than ${TEXT_MAX} characters.`)
     // `deep` mode AND 
     //  at least one additional query longer than QUERY_MAX
@@ -149,6 +184,8 @@ export const useSearchStore = defineStore('search', () => {
     schemasError,
     selectedSchema,
     loadSchemas,
+    saveSchema,
+    removeSchema,
     requestBody,
     optionalCount,
     formErrors,
