@@ -81,8 +81,45 @@ def test_find_reports(client):
     assert ids(exa_request_id="unknown") == []
     record = client.get("/reports", params={"exa_request_id": "other"}).json()[0]
     assert record.pop("created_at").endswith("Z")
-    assert record == {"report_id": 2, "exa_request_id": "other", "title": REQUEST["query"], "status": "done",
-                      "success": True, "failure_reason": None}
+    assert record == {"report_id": 2, "exa_request_id": "other", "title": REQUEST["query"],
+                      "query": REQUEST["query"], "status": "done", "success": True, "failure_reason": None}
+
+
+def test_list_has_the_full_query(client):
+    query = "word " * 100 + "end"
+    client.post("/reports/failed-searches", json={"request": {"query": query}, "error": "e"})
+
+    assert client.get("/reports").json()[0]["query"] == query
+
+
+def test_list_limit(client):
+    for number in range(3):
+        client.post("/reports/failed-searches", json={"request": {"query": f"q{number}"}, "error": "e"})
+
+    assert [record["query"] for record in client.get("/reports", params={"limit": 2}).json()] == ["q2", "q1"]
+    assert len(client.get("/reports").json()) == 3
+    for limit in (0, 501, "x"):
+        assert client.get("/reports", params={"limit": limit}).status_code == 422
+
+
+def test_full_record(client):
+    sent = body()
+    client.post("/reports", json=sent)
+    reply = client.get("/reports/1")
+
+    assert reply.status_code == 200
+    record = reply.json()
+    assert list(record) == ["id", "exa_request_id", "title", "status", "success", "failure_reason", "pdf_path",
+                            "request_json", "response_json", "created_at"]
+    assert record == dict(database.get_report(1))
+    assert json.loads(record["response_json"]) == sent["response"]
+
+
+def test_full_record_of_an_unknown_id(client):
+    reply = client.get("/reports/99")
+
+    assert (reply.status_code, reply.json()) == (404, {"detail": "report 99 does not exist"})
+    assert client.get("/reports/abc").status_code == 422
 
 
 def test_download(client, reports_dir):

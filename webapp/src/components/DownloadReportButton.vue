@@ -4,7 +4,9 @@ import { ref } from 'vue'
 
 import { getReportPdf } from '../api/reports'
 
-const props = defineProps<{ reportId: number }>()
+// `iconOnly` is for lists: no label, and the error is left to the parent, which has the room to show it.
+const props = defineProps<{ reportId: number; iconOnly?: boolean }>()
+const emit = defineEmits<{ error: [message: string | null] }>()
 
 const downloading = ref(false)
 const error = ref<string | null>(null)
@@ -12,11 +14,16 @@ const error = ref<string | null>(null)
 // Fetched by script, not through a plain link: a failed download then shows a message on the page.
 async function download() {
   downloading.value = true
-  error.value = null
+  setError(null)
   const result = await getReportPdf(props.reportId)
   downloading.value = false
   if (result.ok) save(result.data.blob, result.data.filename)
-  else error.value = result.message
+  else setError(result.message)
+}
+
+function setError(message: string | null) {
+  error.value = message
+  emit('error', message)
 }
 
 /** Let the browser save the blob: click a temporary link to it. */
@@ -32,11 +39,17 @@ function save(blob: Blob, filename: string) {
 
 <template>
   <div class="space-y-1">
-    <button type="button" class="btn btn-secondary" :disabled="downloading" @click="download">
+    <button
+      type="button"
+      :class="iconOnly ? 'btn-icon' : 'btn btn-secondary'"
+      :title="iconOnly ? 'Download report' : undefined"
+      :disabled="downloading"
+      @click="download"
+    >
       <LoaderCircle v-if="downloading" class="size-4 animate-spin" aria-hidden="true" />
       <Download v-else class="size-4" aria-hidden="true" />
-      {{ downloading ? 'Downloading…' : 'Download report' }}
+      <span :class="{ 'sr-only': iconOnly }">{{ downloading ? 'Downloading…' : 'Download report' }}</span>
     </button>
-    <p v-if="error" class="text-red-600">Download failed: {{ error }}</p>
+    <p v-if="error && !iconOnly" class="text-red-600">Download failed: {{ error }}</p>
   </div>
 </template>

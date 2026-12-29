@@ -23,3 +23,4 @@ Reusable classes (`@layer components` in `src/style.css`); utilities on the same
 | `form-field` | text input, textarea, select |
 | `form-label` | label above a field |
 | `btn` + `btn-primary` or `btn-secondary` | button with an icon and a label |
+| `btn-icon` | small button with only an icon |

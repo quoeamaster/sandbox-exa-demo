@@ -4,9 +4,9 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Path
+from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -18,6 +18,7 @@ from app.transform import MissingOutputError, UnsupportedSchemaError, build_repo
 logger = logging.getLogger(__name__)
 
 MAX_REPORT_ID = 2**63 - 1  # SQLite's largest integer
+ReportId = Annotated[int, Path(le=MAX_REPORT_ID)]
 
 
 @asynccontextmanager
@@ -54,6 +55,7 @@ class ReportRecord(BaseModel):
     report_id: int
     exa_request_id: str | None
     title: str
+    query: str
     status: Literal["pending", "done", "failed"]
     success: bool
     failure_reason: str | None
@@ -107,13 +109,25 @@ def record_failed_search(body: FailedSearch) -> CreatedReport:
 
 
 @app.get("/reports")
-def list_reports(exa_request_id: str | None = None) -> list[ReportRecord]:
+def list_reports(
+    exa_request_id: str | None = None, limit: Annotated[int | None, Query(ge=1, le=500)] = None
+) -> list[ReportRecord]:
     """The reports of one search, or all reports; newest first, failed ones included."""
-    return [ReportRecord(report_id=row["id"], **row) for row in map(dict, database.find_reports(exa_request_id))]
+    rows = database.find_reports(exa_request_id, limit)
+    return [ReportRecord(report_id=row["id"], **row) for row in map(dict, rows)]
+
+
+@app.get("/reports/{report_id}")
+def get_report(report_id: ReportId) -> dict[str, Any]:
+    """The full record: every database column, as stored (the JSON columns are strings)."""
+    record = database.get_report(report_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"report {report_id} does not exist")
+    return dict(record)
 
 
 @app.get("/reports/{report_id}/pdf", response_class=FileResponse)
-def download_report(report_id: Annotated[int, Path(le=MAX_REPORT_ID)]) -> FileResponse:
+def download_report(report_id: ReportId) -> FileResponse:
     """Download a report's PDF."""
     record = database.get_report(report_id)
     if record is None:

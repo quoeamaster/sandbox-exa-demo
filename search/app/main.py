@@ -3,10 +3,12 @@
 import os
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 from exa_py import Exa
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 
 from app import output_schemas, report_client
 from app.exa_search import run_search
@@ -50,6 +52,12 @@ def exa_factory() -> Callable[[], Exa]:
     return get_exa
 
 
+@app.exception_handler(report_client.ReportError)
+def report_error(_: Request, exc: report_client.ReportError) -> JSONResponse:
+    """What the `report` service could not deliver becomes a 404 or 502 with a readable `detail`."""
+    return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
@@ -87,16 +95,22 @@ def search(req: SearchRequest, make_exa: Callable[[], Exa] = Depends(exa_factory
     return response
 
 
+@app.get("/reports")
+def list_reports() -> list[dict[str, Any]]:
+    """The latest searches for the history page, passed through from `report`. Never calls Exa."""
+    return report_client.fetch_records()
+
+
+@app.get("/reports/{report_id}")
+def get_report(report_id: int) -> dict[str, Any]:
+    """Everything stored about one search, passed through from `report`. Never calls Exa."""
+    return report_client.fetch_record(report_id)
+
+
 @app.get("/reports/{report_id}/pdf", response_class=Response)
 def download_report(report_id: int) -> Response:
-    """Pass a report's PDF through from the internal `report` service. Never calls Exa.
-
-    :raises HTTPException: 404 if there is no such PDF, 502 if the report service gives no usable answer.
-    """
-    try:
-        pdf, disposition = report_client.fetch_pdf(report_id)
-    except report_client.ReportError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    """Pass a report's PDF through from the internal `report` service. Never calls Exa."""
+    pdf, disposition = report_client.fetch_pdf(report_id)
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": disposition})
 
 
