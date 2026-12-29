@@ -1,7 +1,7 @@
 # 011a · report · Render any output schema
 
 - **Service:** `report` (Python 3.13)
-- **Status:** Draft, waiting for approval
+- **Status:** Approved (2026-12-29)
 - **Parent:** `011-search-create-custom-output-schemas`
 - **Type:** sub-PRD (one PR, about 7 source files, plus tests)
 

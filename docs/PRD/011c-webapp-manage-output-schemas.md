@@ -1,7 +1,7 @@
 # 011c · webapp · Manage output schemas
 
 - **Service:** `webapp` (Vue 3, Tailwind CSS v4)
-- **Status:** Draft, waiting for approval
+- **Status:** Approved (2026-12-29)
 - **Parent:** `011-search-create-custom-output-schemas`
 - **Depends on:** `011b-search-save-schemas-in-sqlite`
 - **Type:** sub-PRD (one PR, about 7 source files)

@@ -1,7 +1,7 @@
 # 011b · search · Save schemas in SQLite
 
 - **Services:** `search` (API and checks) and `report` (storage), both Python 3.13, FastAPI
-- **Status:** Draft, waiting for approval
+- **Status:** Approved (2026-12-29)
 - **Parent:** `011-search-create-custom-output-schemas`
 - **Type:** sub-PRD (one PR, about 5 source files in `search`, 4 in `report`, plus tests and READMEs)
 

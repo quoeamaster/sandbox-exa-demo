@@ -1,7 +1,7 @@
 # 011 · search · Create custom output schemas (parent)
 
 - **Services:** `report`, `search`, `webapp`
-- **Status:** Draft, waiting for approval
+- **Status:** Approved (2026-12-29)
 - **Type:** parent PRD, no code of its own; one PR per sub-PRD
 - **Depends on:** `005b` (transformation engines), `007` (report after each search), both merged
 
