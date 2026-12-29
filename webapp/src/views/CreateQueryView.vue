@@ -1,12 +1,25 @@
 <script setup lang="ts">
-import { ChevronRight, CircleAlert, LoaderCircle, Plus, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-vue-next'
+import {
+  ChevronRight,
+  CircleAlert,
+  Copy,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import DownloadReportButton from '../components/DownloadReportButton.vue'
 import JsonViewer from '../components/JsonViewer.vue'
-import { useSearchStore } from '../stores/search'
-import { ADDITIONAL_QUERIES_MAX, QUERY_MAX, TEXT_MAX, type Mode } from '../types/search'
+import SchemaEditorDialog from '../components/SchemaEditorDialog.vue'
+import { schemaKey, useSearchStore } from '../stores/search'
+import { ADDITIONAL_QUERIES_MAX, QUERY_MAX, TEXT_MAX, type Mode, type SchemaInfo } from '../types/search'
 
 const store = useSearchStore()
 const { form } = store
@@ -32,6 +45,48 @@ const summary = computed(() => {
   }
   return parts.join(' · ')
 })
+
+// ---- output schemas: list labels, popup, delete ------------------------------------------------
+const BUILT_IN_HINT = 'Built-in schemas cannot be changed: copy it instead'
+
+type EditorAction = 'new' | 'copy' | 'edit'
+const editor = ref<{ action: EditorAction; source: SchemaInfo | null } | null>(null)
+const deleting = ref(false)
+const deleteError = ref<string | null>(null)
+
+const schemasReady = computed(() => !schemasLoading.value && !schemasError.value && !deleting.value)
+const isBuiltIn = computed(() => selectedSchema.value?.id === null)
+const isSaved = computed(() => selectedSchema.value !== null && !isBuiltIn.value)
+
+/** e.g. `#12 · company_funding`; a built-in schema has no number. */
+function schemaTitle(schema: SchemaInfo) {
+  return schema.id === null ? schema.name : `#${schema.id} · ${schema.name}`
+}
+
+function openEditor(action: EditorAction) {
+  deleteError.value = null
+  editor.value = { action, source: action === 'new' ? null : selectedSchema.value }
+}
+
+async function deleteSelected() {
+  const schema = selectedSchema.value
+  if (!schema || schema.id === null) return
+  if (!window.confirm(`Delete schema ${schemaTitle(schema)}? Past reports are kept.`)) return
+  deleting.value = true
+  deleteError.value = null
+  const result = await store.removeSchema(schema.id)
+  deleting.value = false
+  // 404: already deleted, e.g. in another tab; the list has been loaded again
+  if (!result.ok && result.status !== 404) deleteError.value = `Could not delete ${schemaTitle(schema)}: ${result.message}`
+}
+
+// the message is about the schema that was selected; a pick made by the user makes it obsolete
+watch(
+  () => form.schemaKey,
+  (key) => {
+    if (key) deleteError.value = null
+  },
+)
 
 onMounted(() => store.loadSchemas())
 </script>
@@ -91,7 +146,7 @@ onMounted(() => store.loadSchemas())
         </button>
 
         <div v-show="showOptional" class="space-y-5 border-t border-slate-200 p-4">
-          <!-- schema_name -->
+          <!-- schema_name (built-in) or schema_id (saved) -->
           <div>
             <div class="mb-1 flex items-center justify-between">
               <label for="schema" class="text-sm font-medium text-slate-700">Output schema</label>
@@ -104,13 +159,61 @@ onMounted(() => store.loadSchemas())
                 <RefreshCw class="size-3" aria-hidden="true" /> Retry
               </button>
             </div>
-            <select id="schema" v-model="form.schemaName" class="form-field" :disabled="schemasLoading">
-              <option value="">None (results only)</option>
-              <option v-for="s in schemas" :key="s.name" :value="s.name">{{ s.name }} · {{ s.description }}</option>
-            </select>
+            <div class="flex items-center gap-1">
+              <select id="schema" v-model="form.schemaKey" class="form-field min-w-0" :disabled="schemasLoading || deleting">
+                <option value="">None (results only)</option>
+                <option v-for="s in schemas" :key="schemaKey(s)" :value="schemaKey(s)">
+                  {{ schemaTitle(s) }} · {{ s.description }}
+                </option>
+              </select>
+              <button
+                type="button"
+                class="btn-icon"
+                title="New schema"
+                aria-label="New schema"
+                :disabled="!schemasReady"
+                @click="openEditor('new')"
+              >
+                <Plus class="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="btn-icon"
+                title="Copy as new schema"
+                aria-label="Copy as new schema"
+                :disabled="!schemasReady || !selectedSchema"
+                @click="openEditor('copy')"
+              >
+                <Copy class="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="btn-icon"
+                :title="isBuiltIn ? BUILT_IN_HINT : 'Edit schema'"
+                aria-label="Edit schema"
+                :disabled="!schemasReady || !isSaved"
+                @click="openEditor('edit')"
+              >
+                <Pencil class="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="btn-icon"
+                :title="isBuiltIn ? BUILT_IN_HINT : 'Delete schema'"
+                aria-label="Delete schema"
+                :disabled="!schemasReady || !isSaved"
+                @click="deleteSelected"
+              >
+                <LoaderCircle v-if="deleting" class="size-4 animate-spin" aria-hidden="true" />
+                <Trash2 v-else class="size-4" aria-hidden="true" />
+              </button>
+            </div>
             <p v-if="schemasLoading" class="mt-1 text-xs text-slate-500">Loading schemas…</p>
             <p v-else-if="schemasError" class="mt-1 flex items-center gap-1 text-xs text-red-600">
               <CircleAlert class="size-3.5" aria-hidden="true" /> Could not load schemas: {{ schemasError }}
+            </p>
+            <p v-if="deleteError" class="mt-1 flex items-center gap-1 text-xs text-red-600" role="alert">
+              <CircleAlert class="size-3.5 shrink-0" aria-hidden="true" /> {{ deleteError }}
             </p>
             <div v-if="selectedSchema" class="mt-2 space-y-1">
               <p class="text-xs text-slate-500">
@@ -130,8 +233,8 @@ onMounted(() => store.loadSchemas())
               v-model="form.systemPrompt"
               rows="2"
               class="form-field"
-              :disabled="!form.schemaName"
-              :placeholder="form.schemaName ? 'Guides how the output is synthesized' : 'Pick an output schema first'"
+              :disabled="!form.schemaKey"
+              :placeholder="form.schemaKey ? 'Guides how the output is synthesized' : 'Pick an output schema first'"
             />
             <p class="mt-1 text-xs text-slate-500">Only used together with an output schema · max {{ TEXT_MAX }} chars.</p>
           </div>
@@ -237,5 +340,8 @@ onMounted(() => store.loadSchemas())
         </div>
       </template>
     </section>
+
+    <!-- outside the search form: a form cannot contain another one -->
+    <SchemaEditorDialog v-if="editor" :action="editor.action" :source="editor.source" @close="editor = null" />
   </div>
 </template>

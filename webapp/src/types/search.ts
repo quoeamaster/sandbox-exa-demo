@@ -6,6 +6,8 @@ export type Mode = 'auto' | 'deep'
 export const QUERY_MAX = 2000
 export const TEXT_MAX = 4096
 export const ADDITIONAL_QUERIES_MAX = 5
+export const SCHEMA_NAME_MAX = 64
+export const SCHEMA_DESCRIPTION_MAX = 200
 
 /** Body of POST /search. Optional fields are left out when empty. */
 export interface SearchRequest {
@@ -13,7 +15,10 @@ export interface SearchRequest {
   mode: Mode
   objective?: string
   system_prompt?: string
+  /** A built-in schema. At most one of `schema_name` and `schema_id` is sent. */
   schema_name?: string
+  /** A saved schema. */
+  schema_id?: number
   additional_queries?: string[]
 }
 
@@ -54,10 +59,16 @@ export interface SearchResponse {
 }
 
 /** One entry of GET /schemas. */
-export interface SchemaInfo {
+export interface SchemaInfo extends SchemaInput {
+  /** The number of a saved schema; null for a built-in one. */
+  id: number | null
+  has_extractor: boolean
+}
+
+/** Body of POST /schemas and PUT /schemas/{id}. */
+export interface SchemaInput {
   name: string
   description: string
   recommended_mode: Mode
   schema: Record<string, unknown>
-  has_extractor: boolean
 }
