@@ -4,7 +4,7 @@ A schema here can be referenced by name (`schema_name`) in a search request inst
 the JSON schema inline. An extractor turns Exa's synthesized `output.content` into simpler data.
 
 Schemas register themselves at import time: each module-level `register(OutputSchemaDef(...))` call
-(see the samples at the bottom) adds one entry to `_REGISTRY`. To add a schema, add another
+(see the built-in schemas at the bottom) adds one entry to `_REGISTRY`. To add a schema, add another
 `register(...)` call below; `names()`, `get()` and `GET /schemas` pick it up with no other change.
 
 Schemas saved by users (PRD 011b) are not in `_REGISTRY`: they are stored by the `report` service.
@@ -148,7 +148,7 @@ def names() -> list[str]:
     return sorted(_REGISTRY)
 
 
-# ---- sample schema ---------------------------------------------------------------------------
+# ---- built-in schemas -------------------------------------------------------------------------
 
 
 def _extract_article_rows(content: Any) -> dict[str, Any]:
@@ -195,5 +195,19 @@ ARTICLE_KEY_FACTS = register(
             "required": ["articles", "summary"],
         },
         extractor=_extract_article_rows,
+    )
+)
+
+# Selected by default in the webapp (`DEFAULT_SCHEMA_NAME` in webapp/src/types/search.ts): keep the name in sync.
+TEXT_BRIEFING = register(
+    OutputSchemaDef(
+        name="text_briefing",
+        description="A written briefing on the query, as plain text.",
+        schema={
+            "type": "text",
+            "description": "A research briefing in plain prose without markdown, at most 500 words, in short "
+            "paragraphs. Start with a two-sentence conclusion, then describe the main developments in order of "
+            "importance with dates and figures, and end with the open questions.",
+        },
     )
 )

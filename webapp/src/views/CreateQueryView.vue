@@ -23,8 +23,18 @@ import { ADDITIONAL_QUERIES_MAX, QUERY_MAX, TEXT_MAX, type Mode, type SchemaInfo
 
 const store = useSearchStore()
 const { form } = store
-const { schemas, schemasLoading, schemasError, selectedSchema, optionalCount, formErrors, loading, lastRequest, lastResult } =
-  storeToRefs(store)
+const {
+  schemas,
+  schemasLoading,
+  schemasError,
+  selectedSchema,
+  waitingForDefault,
+  optionalCount,
+  formErrors,
+  loading,
+  lastRequest,
+  lastResult,
+} = storeToRefs(store)
 
 const MODES: { value: Mode; label: string; help: string }[] = [
   { value: 'auto', label: 'auto', help: 'Fast, single search. Good default.' },
@@ -281,12 +291,15 @@ onMounted(() => store.loadSchemas())
         <button
           type="submit"
           class="btn btn-primary"
-          :disabled="loading || formErrors.length > 0"
+          :disabled="loading || waitingForDefault || formErrors.length > 0"
         >
           <LoaderCircle v-if="loading" class="size-4 animate-spin" aria-hidden="true" />
           <Search v-else class="size-4" aria-hidden="true" />
           {{ loading ? 'Searching…' : 'Search' }}
         </button>
+        <p v-if="!selectedSchema && !schemasLoading && !waitingForDefault" class="text-xs text-slate-500">
+          No output schema: this search gives results only, no PDF.
+        </p>
         <ul v-if="formErrors.length && form.query" class="text-xs text-red-600">
           <li v-for="e in formErrors" :key="e">{{ e }}</li>
         </ul>

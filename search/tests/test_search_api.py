@@ -2,7 +2,9 @@
 
 import httpx
 import pytest
+from exa_py.api import DeepSearchOutput
 
+from app import output_schemas
 from app.models import SearchRequest
 from app.exa_search import build_exa_kwargs
 
@@ -66,6 +68,17 @@ def test_schema_name_returns_output_and_extracted_rows(client, fake_exa):
         },
         {"url": "https://blog.example.org/ai-act-startups", "headline_fact": "Sandboxes for SMEs", "key_figures": []},
     ]
+
+
+def test_text_briefing_returns_the_text_and_reports_it(client, fake_exa, fake_report):
+    fake_exa.output = DeepSearchOutput(content="Fines are rising.\n\nMore is to come.", grounding=[])
+    body = client.post("/search", json={"query": "AI Act fines", "schema_name": "text_briefing"}).json()
+    assert fake_exa.calls[0][1]["output_schema"] == output_schemas.TEXT_BRIEFING.schema
+    assert body["output"]["content"] == "Fines are rising.\n\nMore is to come."
+    assert body["extracted"] is None
+    [(path, sent)] = fake_report.calls
+    assert path == "/reports"
+    assert sent["request"]["output_schema"] == output_schemas.TEXT_BRIEFING.schema
 
 
 def test_inline_schema_returns_output_without_extracted(client):

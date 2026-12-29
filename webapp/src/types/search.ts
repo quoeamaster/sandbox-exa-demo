@@ -9,6 +9,9 @@ export const ADDITIONAL_QUERIES_MAX = 5
 export const SCHEMA_NAME_MAX = 64
 export const SCHEMA_DESCRIPTION_MAX = 200
 
+/** Built-in schema selected by default, so that a search gives a PDF. Defined in search/app/output_schemas.py. */
+export const DEFAULT_SCHEMA_NAME = 'text_briefing'
+
 /** Body of POST /search. Optional fields are left out when empty. */
 export interface SearchRequest {
   query: string
