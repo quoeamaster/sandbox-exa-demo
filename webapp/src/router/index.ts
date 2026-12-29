@@ -1,4 +1,4 @@
-import { House, SearchCode } from 'lucide-vue-next'
+import { History, House, SearchCode } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
@@ -24,6 +24,12 @@ const routes: RouteRecordRaw[] = [
     name: 'create-query',
     component: () => import('../views/CreateQueryView.vue'),
     meta: { title: 'Create query', menu: { label: 'Create query', icon: SearchCode, order: 2 } },
+  },
+  {
+    path: '/history',
+    name: 'history',
+    component: () => import('../views/HistoryView.vue'),
+    meta: { title: 'History', menu: { label: 'History', icon: History, order: 3 } },
   },
   // a catch-all route to redirect unknown paths to the home page (SPA fallback)
   { path: '/:pathMatch(.*)*', redirect: '/' },

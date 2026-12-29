@@ -25,4 +25,10 @@
   .btn-secondary {
     @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
   }
+
+  /* Small button with only an icon; give it a `title` and a label for screen readers. */
+  .btn-icon {
+    @apply inline-flex rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+    @apply disabled:cursor-not-allowed disabled:opacity-50;
+  }
 }

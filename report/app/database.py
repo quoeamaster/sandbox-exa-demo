@@ -125,12 +125,17 @@ def get_report(report_id: int) -> sqlite3.Row | None:
         return connection.execute("SELECT * FROM reports WHERE id = ?", (report_id,)).fetchone()
 
 
-def find_reports(exa_request_id: str | None = None) -> list[sqlite3.Row]:
-    """Records newest first, without the large JSON columns; all of them if no request id is given."""
+def find_reports(exa_request_id: str | None = None, limit: int | None = None) -> list[sqlite3.Row]:
+    """Records newest first, with the query but without the large JSON columns.
+
+    :param exa_request_id: only the reports of this search; None for all.
+    :param limit: at most this many records; None for all.
+    """
     where, values = ("", ()) if exa_request_id is None else (" WHERE exa_request_id = ?", (exa_request_id,))
     with _connect() as connection:
         return connection.execute(
-            "SELECT id, exa_request_id, title, status, success, failure_reason, created_at"
-            f" FROM reports{where} ORDER BY id DESC",
-            values,
+            "SELECT id, exa_request_id, title, json_extract(request_json, '$.query') AS query,"
+            " status, success, failure_reason, created_at"
+            f" FROM reports{where} ORDER BY created_at DESC, id DESC LIMIT ?",
+            (*values, -1 if limit is None else limit),  # SQLite: a negative limit means no limit
         ).fetchall()

@@ -1,8 +1,8 @@
-"""Calls to the internal `report` service (PRD 007, PRD 008).
+"""Calls to the internal `report` service (PRD 007, PRD 008, PRD 010).
 
 A report problem must never fail a search that was already paid for, so the calls made during a search
 never raise: problems are logged, and `create_report` returns them as a message.
-Only `fetch_pdf`, which the user asks for separately, raises `ReportError`.
+Only the `fetch_…` functions, which the user asks for separately, raise `ReportError`.
 """
 
 import logging
@@ -18,11 +18,12 @@ log = logging.getLogger(__name__)
 DEFAULT_REPORT_URL = "http://localhost:8001"
 CREATE_TIMEOUT = 30.0  # seconds; rendering a PDF
 RECORD_TIMEOUT = 5.0  # seconds; only adds a record
-FETCH_TIMEOUT = 10.0  # seconds; only reads a file
+FETCH_TIMEOUT = 10.0  # seconds; only reads a file or records
+HISTORY_LIMIT = 100  # records in the history list
 
 
 class ReportError(Exception):
-    """A PDF could not be fetched: the HTTP status to answer with, and a readable reason."""
+    """Something could not be fetched: the HTTP status to answer with, and a readable reason."""
 
     def __init__(self, status_code: int, message: str) -> None:
         super().__init__(message)
@@ -70,23 +71,26 @@ def fetch_pdf(report_id: int) -> tuple[bytes, str]:
     :returns: (the PDF, its `Content-Disposition` header, which holds the file name).
     :raises ReportError: 404 if there is no such PDF, 502 if `report` gives no usable answer.
     """
-    try:
-        # trust_env=False: see _post
-        reply = httpx.get(f"{_base_url()}/reports/{report_id}/pdf", timeout=FETCH_TIMEOUT, trust_env=False)
-    except httpx.TimeoutException as exc:
-        error, cause = ReportError(502, f"the report service did not answer within {FETCH_TIMEOUT:.0f} s"), exc
-    except httpx.RequestError as exc:
-        error, cause = ReportError(502, "the report service is unreachable"), exc
-    else:
-        if reply.status_code == 200 and reply.headers.get("content-type") == "application/pdf":
-            return reply.content, reply.headers.get("content-disposition", "attachment")
-        if reply.status_code == 200:
-            error = ReportError(502, "unexpected answer from the report service")
-        else:
-            error = ReportError(404 if reply.status_code == 404 else 502, _describe(reply))
-        cause = None
-    log.warning("no PDF for report %s: %s", report_id, error.message)
-    raise error from cause
+    reply = _get(f"/reports/{report_id}/pdf")
+    if reply.headers.get("content-type") != "application/pdf":
+        raise _unexpected(reply)
+    return reply.content, reply.headers.get("content-disposition", "attachment")
+
+
+def fetch_records() -> list[dict[str, Any]]:
+    """Fetch the latest searches, newest first, without their stored request and response.
+
+    :raises ReportError: 502 if `report` gives no usable answer.
+    """
+    return _get_json(f"/reports?limit={HISTORY_LIMIT}", list)
+
+
+def fetch_record(report_id: int) -> dict[str, Any]:
+    """Fetch everything stored about one search.
+
+    :raises ReportError: 404 if the id is unknown, 502 if `report` gives no usable answer.
+    """
+    return _get_json(f"/reports/{report_id}", dict)
 
 
 def request_body(req: SearchRequest) -> dict[str, Any]:
@@ -105,6 +109,40 @@ def _base_url() -> str:
 def _post(path: str, body: dict[str, Any], timeout: float) -> httpx.Response:
     # trust_env=False: an internal call must not go through a proxy set for outside traffic.
     return httpx.post(_base_url() + path, json=body, timeout=timeout, trust_env=False)
+
+
+def _get(path: str) -> httpx.Response:
+    """GET from `report`; only a 200 is returned, anything else raises `ReportError`."""
+    try:
+        # trust_env=False: see _post
+        reply = httpx.get(_base_url() + path, timeout=FETCH_TIMEOUT, trust_env=False)
+    except httpx.TimeoutException as exc:
+        error, cause = ReportError(502, f"the report service did not answer within {FETCH_TIMEOUT:.0f} s"), exc
+    except httpx.RequestError as exc:
+        error, cause = ReportError(502, "the report service is unreachable"), exc
+    else:
+        if reply.status_code == 200:
+            return reply
+        error, cause = ReportError(404 if reply.status_code == 404 else 502, _describe(reply)), None
+    log.warning("GET %s from the report service failed: %s", path, error.message)
+    raise error from cause
+
+
+def _get_json(path: str, expected: type) -> Any:
+    """The JSON body of a GET, which must be of the `expected` type (list or dict)."""
+    reply = _get(path)
+    try:
+        body = reply.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, expected):
+        raise _unexpected(reply)
+    return body
+
+
+def _unexpected(reply: httpx.Response) -> ReportError:
+    log.warning("unexpected answer from the report service to GET %s", reply.request.url.path)
+    return ReportError(502, "unexpected answer from the report service")
 
 
 def _describe(reply: httpx.Response) -> str:

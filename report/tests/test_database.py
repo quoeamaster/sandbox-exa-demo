@@ -1,6 +1,6 @@
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -94,6 +94,15 @@ def test_values_are_not_run_as_sql():
 
     assert [row["id"] for row in database.find_reports(text)] == [report_id]
     assert database.find_reports("' OR '1'='1") == []
+
+
+def test_newest_first_by_time_then_id():
+    database.create_database()
+    late = database.insert_report(None, "t", "{}", "{}", NOW + timedelta(hours=1))
+    first, second = insert(), insert()
+
+    assert [row["id"] for row in database.find_reports()] == [late, second, first]
+    assert [row["id"] for row in database.find_reports(limit=2)] == [late, second]
 
 
 def test_unknown_id():
