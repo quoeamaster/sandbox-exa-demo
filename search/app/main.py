@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from app import output_schemas, report_client
 from app.exa_search import run_search
-from app.models import SchemaInfo, SearchRequest, SearchResponse
+from app.models import SchemaInfo, SchemaInput, SearchRequest, SearchResponse
 from app.spa import mount_spa
 
 # Local runs read EXA_API_KEY from the project-root .env; in Docker, compose injects it.
@@ -65,11 +65,47 @@ def health() -> dict:
 
 @app.get("/schemas", response_model=list[SchemaInfo], dependencies=[Depends(require_exa_key)])
 def schemas() -> list[SchemaInfo]:
-    """List the output-schema repository (sorted by name), for the webapp's `schema_name` dropdown.
+    """List the built-in schemas (sorted by name), then the saved ones (newest first).
 
-    Never calls Exa, but answers 503 when EXA_API_KEY is unset (see require_exa_key).
+    Never calls Exa, but answers 503 when EXA_API_KEY is unset (see require_exa_key), and 502 when `report`
+    is down: a list without the saved schemas would look as if they were lost.
     """
-    return [SchemaInfo.from_def(output_schemas.get(name)) for name in output_schemas.names()]
+    built_in = [SchemaInfo.from_def(output_schemas.get(name)) for name in output_schemas.names()]
+    return built_in + report_client.fetch_schemas()
+
+
+def checked_schema(body: SchemaInput) -> SchemaInput:
+    """Dependency: the body of a save or update, with its schema checked.
+
+    Not a Pydantic validator, because its error would repeat the whole schema in the answer.
+
+    :raises HTTPException: 422 naming the field that is wrong.
+    """
+    try:
+        output_schemas.validate_for_saving(body.schema_)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return body
+
+
+@app.post(
+    "/schemas", status_code=201, response_model=SchemaInfo, dependencies=[Depends(require_exa_key)]
+)
+def create_schema(schema: SchemaInput = Depends(checked_schema)) -> SchemaInfo:
+    """Save a new output schema. Never calls Exa."""
+    return report_client.create_schema(schema)
+
+
+@app.put("/schemas/{schema_id}", response_model=SchemaInfo, dependencies=[Depends(require_exa_key)])
+def update_schema(schema_id: int, schema: SchemaInput = Depends(checked_schema)) -> SchemaInfo:
+    """Replace a saved output schema under the same id. Never calls Exa."""
+    return report_client.update_schema(schema_id, schema)
+
+
+@app.delete("/schemas/{schema_id}", status_code=204, dependencies=[Depends(require_exa_key)])
+def delete_schema(schema_id: int) -> None:
+    """Delete a saved output schema; past reports are kept. Never calls Exa."""
+    report_client.delete_schema(schema_id)
 
 
 @app.post("/search", response_model=SearchResponse)
@@ -82,9 +118,11 @@ def search(req: SearchRequest, make_exa: Callable[[], Exa] = Depends(exa_factory
     :param req: Validated request body.
     :param make_exa: Dependency returning a factory for an Exa client. (calling exa_factory() returns a callable that returns an Exa client)
     :returns: SearchResponse with results, optional structured output, and the report id (or why there is none).
-    :raises HTTPException: 502 if Exa fails.
+    :raises HTTPException: 422 if `schema_id` is unknown, 502 if Exa fails or the schema cannot be fetched.
     """
     exa = make_exa()
+    if req.schema_id is not None:  # before the search, so a problem costs no credits
+        req.use_saved_schema(_fetch_saved_schema(req.schema_id))
     try:
         response = run_search(exa, req)
     except Exception as exc:  # surface Exa errors as a gateway error
@@ -93,6 +131,15 @@ def search(req: SearchRequest, make_exa: Callable[[], Exa] = Depends(exa_factory
         raise HTTPException(status_code=502, detail=error) from exc
     response.report_id, response.report_error = report_client.create_report(req, response)
     return response
+
+
+def _fetch_saved_schema(schema_id: int) -> SchemaInfo:
+    try:
+        return report_client.fetch_schema(schema_id)
+    except report_client.ReportError as exc:
+        if exc.status_code == 404:  # wrong input, not a wrong URL
+            raise HTTPException(status_code=422, detail=f"schema_id: {exc.message}") from exc
+        raise
 
 
 @app.get("/reports")

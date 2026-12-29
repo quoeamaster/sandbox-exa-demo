@@ -60,9 +60,17 @@ sqlite3 -readonly -header -column repo-reports/reports.db \
    WHERE response_json = 'null' GROUP BY day ORDER BY day DESC;"
 ```
 
+Output schemas saved by users are in the table `output_schemas`. A deleted one keeps its row, with a `deleted_at` date:
+
+```bash
+sqlite3 -readonly -header -column repo-reports/reports.db \
+  "SELECT id, name, recommended_mode, created_at, updated_at, deleted_at FROM output_schemas ORDER BY id DESC;"
+```
+
 - Use `-readonly`: file locks are not dependable between the host and a container on Docker Desktop. For the same reason,
   do not run the sandbox and prod `report` services at the same time.
 - To start over, delete `reports.db` **and** the numbered folders: ids restart at 1, and an existing folder is never overwritten.
+  This also deletes the saved output schemas.
 
 ## first-time setup inside the sandbox
 

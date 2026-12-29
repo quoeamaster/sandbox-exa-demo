@@ -6,14 +6,21 @@ the JSON schema inline. An extractor turns Exa's synthesized `output.content` in
 Schemas register themselves at import time: each module-level `register(OutputSchemaDef(...))` call
 (see the samples at the bottom) adds one entry to `_REGISTRY`. To add a schema, add another
 `register(...)` call below; `names()`, `get()` and `GET /schemas` pick it up with no other change.
+
+Schemas saved by users (PRD 011b) are not in `_REGISTRY`: they are stored by the `report` service.
+`validate_for_saving()` checks them first.
 """
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
 MAX_TOP_LEVEL_PROPERTIES = 10
 MAX_NESTED_OBJECT_DEPTH = 1  # build-with-exa: "a handful of named fields, one nested object at most"
+
+MAX_SAVED_SCHEMA_LENGTH = 20_000  # characters as JSON
+FIELD_TYPES = ("string", "number", "integer", "boolean", "array", "object")
 
 Extractor = Callable[[Any], dict[str, Any]]
 
@@ -57,8 +64,57 @@ def _check_node(node: Any, path: str, object_depth: int) -> None:
                 f'output schema object "{path}" is nested too deep; '
                 f"at most {MAX_NESTED_OBJECT_DEPTH} nested object level is allowed"
             )
-        for name, prop in (node.get("properties") or {}).items():
+        properties = node.get("properties", {})
+        if not isinstance(properties, dict):
+            raise ValueError(f'"properties" of output schema object "{path}" must be an object')
+        for name, prop in properties.items():
             _check_node(prop, path=f"{path}.{name}", object_depth=depth)
+
+
+def validate_for_saving(schema: dict[str, Any]) -> None:
+    """Raise ValueError if `schema` may not be saved.
+
+    Stricter than `validate_output_schema`: it also catches typing mistakes, before they cost an Exa search.
+    """
+    try:
+        text = json.dumps(schema, ensure_ascii=False, allow_nan=False)
+        text.encode()  # fails for half of a surrogate pair, which cannot be sent or stored
+    except ValueError:
+        raise ValueError("output schema has a value that is not valid JSON") from None
+    if len(text) > MAX_SAVED_SCHEMA_LENGTH:
+        raise ValueError(
+            f"output schema has {len(text)} characters as JSON; the maximum is {MAX_SAVED_SCHEMA_LENGTH}"
+        )
+    validate_output_schema(schema)
+    if schema["type"] == "object":
+        _check_object(schema, path="")
+
+
+def _check_object(node: dict[str, Any], path: str) -> None:
+    where = f'object "{path}"' if path else "output schema"
+    properties = node.get("properties")
+    if not properties:
+        raise ValueError(f'{where} needs non-empty "properties"')
+    required = node.get("required", [])
+    if not isinstance(required, list):
+        raise ValueError(f'"required" of {where} must be a list of field names')
+    for name in required:
+        if not isinstance(name, str) or name not in properties:
+            raise ValueError(f'"required" of {where} names {json.dumps(name)}, which is not in its "properties"')
+    for name, prop in properties.items():
+        _check_field(prop, path=f"{path}.{name}" if path else name)
+
+
+def _check_field(node: dict[str, Any], path: str) -> None:
+    kind = node.get("type")
+    if kind not in FIELD_TYPES:
+        raise ValueError(f'type of "{path}" is {json.dumps(kind)}; it must be one of {", ".join(FIELD_TYPES)}')
+    if kind == "object":
+        _check_object(node, path)
+    elif kind == "array":
+        if node["items"].get("type") == "array":
+            raise ValueError(f'list "{path}" must not directly contain another list')
+        _check_field(node["items"], path=f"{path}[]")
 
 
 @dataclass(frozen=True)
