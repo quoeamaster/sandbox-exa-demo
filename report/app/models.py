@@ -20,6 +20,7 @@ class ExaRequest(BaseModel):
     objective: str | None = None
     system_prompt: str | None = None
     additional_queries: list[str] | None = None
+    schema_id: int | None = None  # only for a saved schema; `schema_name` is then its name
     schema_name: str | None = None
     output_schema: dict[str, Any] | None = None
 

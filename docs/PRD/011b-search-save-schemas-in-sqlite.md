@@ -1,9 +1,9 @@
 # 011b · search · Save schemas in SQLite
 
 - **Services:** `search` (API and checks) and `report` (storage), both Python 3.13, FastAPI
-- **Status:** Approved (2026-12-29)
+- **Status:** Approved (2026-12-29), with four clarifications approved the same day (rules 5, 6, 10, 11 and Known limitations)
 - **Parent:** `011-search-create-custom-output-schemas`
-- **Type:** sub-PRD (one PR, about 5 source files in `search`, 4 in `report`, plus tests and READMEs)
+- **Type:** sub-PRD (one PR, about 4 source files in `search`, 4 in `report`, plus tests and READMEs)
 
 ## Goal
 
@@ -75,7 +75,8 @@ webapp -> DELETE /schemas/12  (search: passes it on)       -> report -> reports.
    - a list does not directly contain another list;
    - names in `required` exist in `properties`.
 
-   The extra checks apply to saving only. An inline `output_schema` in `POST /search` is checked as today.
+   The extra checks apply to saving only. An inline `output_schema` in `POST /search` is checked as today, with one fix
+   for both: a nested object whose `properties` is not an object gives `422`. Until now it caused a `500`.
 6. Answers:
 
    | status | when |
@@ -83,7 +84,7 @@ webapp -> DELETE /schemas/12  (search: passes it on)       -> report -> reports.
    | `201` | `POST`: saved; the body is the schema's entry as in `GET /schemas`, with its `id` |
    | `200` | `PUT`: updated; same body |
    | `204` | `DELETE`: deleted |
-   | `404` | `PUT`, `DELETE`: the `id` is unknown or already deleted |
+   | `404` | `PUT`, `DELETE`: the `id` is unknown, already deleted, or outside SQLite's integer range |
    | `422` | invalid JSON or a broken rule; the message names the field, e.g. `articles[].price` |
    | `502` | `report` is down, too slow or failing; the change is not confirmed |
    | `503` | `EXA_API_KEY` is not set, as for `GET /schemas` |
@@ -100,9 +101,10 @@ webapp -> DELETE /schemas/12  (search: passes it on)       -> report -> reports.
 9. `POST /search` gets a new optional field `schema_id` for a saved schema. `schema_name` stays for built-in ones.
    At most one of `schema_id`, `schema_name` and `output_schema` may be sent; `system_prompt` is allowed with each.
 10. The saved schema is fetched **before** Exa is called, so a problem costs no credits: `422` for an unknown
-    or deleted `schema_id`, `502` if `report` cannot be reached.
+    or deleted `schema_id` or one outside SQLite's integer range, `502` if `report` cannot be reached.
 11. Exa gets the full schema. `report` gets the full schema, the `schema_id` and the schema's name, so the record and
-    the PDF show which one was used. `extracted` is `null`. Later edits or a delete do not change past reports.
+    the PDF show which one was used. `extracted` is `null`: an
+    extractor runs only for a built-in schema, never because a saved schema has the same name. Later edits or a delete do not change past reports.
 
 ## Files
 
@@ -115,7 +117,6 @@ search/app/output_schemas.py    # extra checks for saving
 search/app/models.py            # body of POST and PUT, schema_id, id in the list
 search/app/main.py              # POST, PUT, DELETE; the schema is fetched before the search
 search/app/report_client.py     # the calls to report
-search/app/exa_search.py        # uses the fetched schema
 report/tests/, search/tests/    # new and updated
 search/README.md, docker/README.md
 ```
@@ -138,9 +139,11 @@ No new dependency.
   - update it, delete it, and find the row with `sqlite3` (I add the command to `docker/README.md`);
   - the History page still shows the earlier searches.
 
-## Known limitation
+## Known limitations
 
-If the same schema is edited in two browser tabs, the last save wins.
+- If the same schema is edited in two browser tabs, the last save wins.
+- Until `011c`, the webapp lists saved schemas but sends their name as `schema_name`. Searching with one there gives
+  `422`, or uses the built-in schema if the names match. Until then, use saved schemas with `curl` only.
 
 ## Open questions
 
