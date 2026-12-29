@@ -198,8 +198,17 @@ def test_no_schema_is_unsupported(client):
     assert_failed_record(reply)
 
 
-def test_unknown_schema_shape_is_unsupported(client):
-    reply = client.post("/reports", json=body(request={"query": "q", "output_schema": {"type": "text"}}))
+def test_custom_schema_gives_a_pdf(client, reports_dir):
+    schema = {"type": "object", "properties": {"companies": {"type": "array", "items": {"type": "string"}}}}
+    response = {"request_id": "r", "results": [], "output": {"content": {"companies": ["Acme"]}}}
+    reply = client.post("/reports", json=body(request={"query": "q", "output_schema": schema}, response=response))
+
+    assert reply.status_code == 201
+    assert (reports_dir / "000001/report.pdf").read_bytes().startswith(b"%PDF-")
+
+
+def test_malformed_schema_is_unsupported(client):
+    reply = client.post("/reports", json=body(request={"query": "q", "output_schema": {"type": "object"}}))
 
     assert reply.status_code == 422
     assert "no transformation engine" in reply.json()["detail"]

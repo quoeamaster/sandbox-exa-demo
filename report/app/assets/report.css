@@ -194,7 +194,16 @@ dl.fields dt {
   break-after: avoid;
 }
 dl.fields dd { margin: 0; white-space: pre-line; }
-dl.fields .line { display: block; }
+.line { display: block; }
+
+/* Sections of the generic engine. They follow each other on the page, after the summary. */
+.eyebrow + .result > h2 { margin-top: 0; }
+/* `anywhere`: a long unbroken text must not widen its table column beyond the page. */
+.result td, .result dd, .result li { white-space: pre-line; overflow-wrap: anywhere; }
+.result .mark { font-size: 1em; vertical-align: baseline; line-height: inherit; }
+ul.entries { margin: 0; padding-left: 14pt; }
+ul.entries li { margin-bottom: 4pt; }
+.block { padding: 2pt 0 10pt; break-inside: avoid; border-top: 0.5pt solid var(--color-border); }
 
 /* ---- front page: full bleed, no page number ---- */
 

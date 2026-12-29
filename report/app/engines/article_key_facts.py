@@ -4,8 +4,8 @@ Reads `output.content`, never `extracted`: user-created schemas have no extracto
 """
 
 from typing import Any
-from urllib.parse import urlparse
 
+from app.engines.common import SourceList, clean_text, is_type, schema_properties
 from app.models import (
     ExaRequest,
     ExaResponse,
@@ -13,7 +13,6 @@ from app.models import (
     Finding,
     MissingOutputError,
     ReportContent,
-    Source,
 )
 
 # JSON keys of the `article_key_facts` shape, in the schema and in `output.content`.
@@ -29,25 +28,32 @@ KEY_SUMMARY = "summary"
 MAX_REPORTED_FINDINGS_WORDS = 300
 
 
-def _is_type(node: Any, kind: str) -> bool:
-    return isinstance(node, dict) and node.get("type") == kind
-
-
 class ArticleKeyFactsEngine:
     name = "article_key_facts"
 
     def supports(self, schema: dict[str, Any]) -> bool:
-        """An object schema with an `articles` array whose items have string `url` and `headline_fact`.
-        Key figures are optional. The schema may have other properties, including a `summary` string.
+        """Exactly this shape: `summary` and `key_figures` may be missing, but any other field, or a field of
+        another type, is not supported. This engine would leave it out of the report without a word, e.g. in
+        an edited copy of the built-in schema; the generic engine shows it.
         """
-        if not _is_type(schema, "object"):
+        if not is_type(schema, "object"):
             return False
-        articles = (schema.get("properties") or {}).get(KEY_ARTICLES)
-        if not _is_type(articles, "array") or not _is_type(articles.get("items"), "object"):
+        properties = schema_properties(schema)
+        articles = properties.get(KEY_ARTICLES)
+        if not is_type(articles, "array") or not is_type(articles.get("items"), "object"):
             return False
-        item_props = articles["items"].get("properties") or {}
-        return _is_type(item_props.get(KEY_URL), "string") and _is_type(
-            item_props.get(KEY_HEADLINE_FACT), "string"
+        fields = schema_properties(articles["items"])
+        figures = fields.get(KEY_KEY_FIGURES)
+        return (
+            properties.keys() <= {KEY_ARTICLES, KEY_SUMMARY}
+            and fields.keys() <= {KEY_URL, KEY_HEADLINE_FACT, KEY_KEY_FIGURES}
+            and is_type(fields.get(KEY_URL), "string")
+            and is_type(fields.get(KEY_HEADLINE_FACT), "string")
+            and (KEY_SUMMARY not in properties or is_type(properties[KEY_SUMMARY], "string"))
+            and (
+                KEY_KEY_FIGURES not in fields
+                or (is_type(figures, "array") and is_type(figures.get("items"), "string"))
+            )
         )
 
     def transform(self, request: ExaRequest, response: ExaResponse) -> ReportContent:
@@ -55,58 +61,30 @@ class ArticleKeyFactsEngine:
         if not isinstance(content, dict) or not isinstance(content.get(KEY_ARTICLES, []), list):
             raise MissingOutputError(f'response "output.content" is missing or has no "{KEY_ARTICLES}" list')
 
-        titles = _title_lookup(response)
-        sources: dict[str, Source] = {}
+        sources = SourceList(response)
         facts: list[Finding] = []
         figures: list[Figure] = []
 
         for article in content.get(KEY_ARTICLES) or []:
             if not isinstance(article, dict):
                 continue
-            url, headline = _text(article.get(KEY_URL)), _text(article.get(KEY_HEADLINE_FACT))
+            url, headline = clean_text(article.get(KEY_URL)), clean_text(article.get(KEY_HEADLINE_FACT))
             if not url or not headline:
                 continue
-            if url not in sources:
-                sources[url] = Source(
-                    number=len(sources) + 1, title=titles.get(url) or _domain(url), url=url
-                )
-            number = sources[url].number
+            number = sources.number(url)
             facts.append(Finding(text=headline, source=number))
             for figure in article.get(KEY_KEY_FIGURES) or []:
-                if text := _text(figure):
+                if text := clean_text(figure):
                     figures.append(Figure(text=text, source=number))
 
         findings = _within_word_limit_for_reporting(facts)
         return ReportContent(
-            summary=_text(content.get(KEY_SUMMARY)),
+            summary=clean_text(content.get(KEY_SUMMARY)),
             findings=findings,
             omitted_findings=len(facts) - len(findings),
             figures=figures,
-            sources=list(sources.values()),
+            sources=sources.all(),
         )
-
-
-def _text(value: Any) -> str | None:
-    """`value` stripped, or None if it is not a non-blank string."""
-    return value.strip() or None if isinstance(value, str) else None
-
-
-def _title_lookup(response: ExaResponse) -> dict[str, str]:
-    """URL -> title, from `results` first, then from `output.grounding` citations."""
-    titles: dict[str, str] = {}
-    for result in response.results:
-        if (title := _text(result.title)) and result.url not in titles:
-            titles[result.url] = title
-    for grounding in response.output.grounding if response.output else []:
-        for citation in grounding.citations:
-            if (title := _text(citation.title)) and citation.url not in titles:
-                titles[citation.url] = title
-    return titles
-
-
-def _domain(url: str) -> str:
-    host = urlparse(url).netloc or url
-    return host.removeprefix("www.")
 
 
 def _within_word_limit_for_reporting(facts: list[Finding]) -> list[Finding]:

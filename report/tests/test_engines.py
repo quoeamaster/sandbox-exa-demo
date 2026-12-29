@@ -17,8 +17,9 @@ SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "article_key_facts.sch
 
 @pytest.fixture
 def registry(monkeypatch):
-    """A copy of the registry, so a test can register engines without leaking them."""
-    monkeypatch.setattr(engines, "_REGISTRY", list(engines._REGISTRY))
+    """A copy of the registry without the generic engine, which would take every schema before a new engine."""
+    specific = [engine for engine in engines._REGISTRY if engine.name != "generic"]
+    monkeypatch.setattr(engines, "_REGISTRY", specific)
     return engines
 
 
@@ -36,7 +37,19 @@ def test_same_shape_other_name_is_supported():
     assert engines.is_supported(schema)
 
 
+def edited(change) -> dict:
+    """The built-in schema after `change(top_level_properties, article_properties)`."""
+    schema = copy.deepcopy(SCHEMA)
+    change(schema["properties"], schema["properties"]["articles"]["items"]["properties"])
+    return schema
+
+
 @pytest.mark.parametrize("schema", [
+    edited(lambda top, article: top.update(region={"type": "string"})),
+    edited(lambda top, article: article.update(sentiment={"type": "string"})),
+    edited(lambda top, article: top.update(summary={"type": "array", "items": {"type": "string"}})),
+    edited(lambda top, article: article.update(key_figures={"type": "array", "items": {"type": "number"}})),
+    edited(lambda top, article: article.update(key_figures={"type": "string"})),
     {"type": "text", "description": "A short paragraph on AI and work."},
     {"type": "object", "properties": {"companies": {"type": "array", "items": {"type": "object"}}}},
     {"type": "object", "properties": {"articles": {"type": "array", "items": {"type": "string"}}}},
@@ -44,12 +57,26 @@ def test_same_shape_other_name_is_supported():
         "type": "object", "properties": {"url": {"type": "string"}}}}}},  # no headline_fact
     {"type": "object", "properties": {"articles": {"type": "array", "items": {
         "type": "object", "properties": {"url": {"type": "integer"}, "headline_fact": {"type": "string"}}}}}},
+])
+def test_other_shapes_use_the_generic_engine(schema):
+    assert engines.find_engine(schema).name == "generic"
+
+
+@pytest.mark.parametrize("schema", [
     {},
     None,
+    {"type": "object"},
+    {"type": "object", "properties": {}},
+    {"type": "object", "properties": ["name"]},
+    {"type": "array", "items": {"type": "string"}},
 ])
-def test_other_shapes_are_not_supported(schema):
+def test_malformed_schemas_are_not_supported(schema):
     assert not engines.is_supported(schema)
     assert engines.find_engine(schema) is None
+
+
+def test_generic_engine_is_registered_last():
+    assert engines.names()[-1] == "generic"
 
 
 def test_duplicate_name_raises(registry):

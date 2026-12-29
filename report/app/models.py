@@ -5,7 +5,7 @@ fields (`extra="allow"`), so the raw-response appendix shows everything Exa sent
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -84,13 +84,62 @@ class Figure(BaseModel):
     source: int
 
 
+class Entry(BaseModel):
+    """One line of a value in a generic section: either a text, or the number of a source."""
+
+    text: str | None = None
+    source: int | None = None
+
+
+Value = list[Entry]  # more than one entry for a list; empty if the value is missing
+
+
+class LabelledValue(BaseModel):
+    label: str
+    value: Value
+
+
+class FieldsSection(BaseModel):
+    kind: Literal["fields"] = "fields"
+    title: str
+    rows: list[LabelledValue]
+
+
+class ListSection(BaseModel):
+    kind: Literal["list"] = "list"
+    title: str
+    entries: list[Entry]
+
+
+class TableSection(BaseModel):
+    kind: Literal["table"] = "table"
+    title: str
+    columns: list[str]
+    rows: list[list[Value]]
+
+
+class BlocksSection(BaseModel):
+    """A list of objects with too many fields for a table: each item is a block of labelled values."""
+
+    kind: Literal["blocks"] = "blocks"
+    title: str
+    blocks: list[list[LabelledValue]]
+
+
+Section = FieldsSection | ListSection | TableSection | BlocksSection
+
+
 class ReportContent(BaseModel):
-    """What an engine produces: the schema-specific part of a report."""
+    """What an engine produces: the schema-specific part of a report.
+
+    `sections` comes from the generic engine; `findings` and `figures` from the `article_key_facts` engine.
+    """
 
     summary: str | None = None
     findings: list[Finding] = []
     omitted_findings: int = 0
     figures: list[Figure] = []
+    sections: list[Section] = []
     sources: list[Source] = []
 
 

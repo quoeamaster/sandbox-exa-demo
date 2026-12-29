@@ -1,16 +1,17 @@
 """Transformation engines: turn an Exa response into `ReportContent`, chosen by the outputSchema's shape.
 
 An engine matches on the schema's **shape**, not its name, so a user-created schema with an unknown
-name works as soon as an engine supports its shape. Each schema resolves to the first registered
-engine that supports it.
+name works too. Each schema resolves to the first registered engine that supports it: a specific engine if
+one matches, else the generic one, which is registered last.
 
 To add an engine: write a class with `name`, `supports(schema)` and `transform(request, response)`,
-then add one `register(...)` call at the bottom of this module. Nothing else changes.
+then add one `register(...)` call at the bottom of this module, before the generic engine. Nothing else changes.
 """
 
 from typing import Any, Protocol
 
 from app.engines.article_key_facts import ArticleKeyFactsEngine
+from app.engines.generic import GenericEngine
 from app.models import ExaRequest, ExaResponse, ReportContent
 
 
@@ -57,3 +58,4 @@ def names() -> list[str]:
 # ---- registered engines ------------------------------------------------------------------------
 
 register(ArticleKeyFactsEngine())
+register(GenericEngine())  # last: it supports every valid schema
