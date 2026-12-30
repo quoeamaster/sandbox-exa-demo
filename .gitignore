@@ -275,3 +275,6 @@ docs/manual-test-attempts/*
 docs/exa-notes.md
 docs/exa_logos/
 
+# local deployment environment
+target-prod/*
+run.sh
