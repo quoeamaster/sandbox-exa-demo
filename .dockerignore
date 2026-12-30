@@ -5,6 +5,7 @@
 !.env.example
 .claude
 docs
+deploy
 **/node_modules
 **/dist
 **/.venv

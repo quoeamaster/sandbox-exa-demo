@@ -7,6 +7,9 @@
 #   2) Production images, run as they would be deployed (profile "prod"):
 #        docker compose --profile prod up -d --build search report
 #        -> http://localhost:8000  (SPA + /search + /health); report stays internal
+#      Images are tagged ${IMAGE_TAG:-latest}, e.g. IMAGE_TAG=v0.1.0 docker compose --profile prod build search report
+#
+#   3) Standalone deploy, outside this repo, from the built images only: see deploy/README.md (PRD 013).
 #
 # No external components: EXA is a SaaS API reached over HTTPS, and the report records are a SQLite file
 # (reports.db) next to the PDFs.
@@ -50,19 +53,17 @@ services:
     build:
       context: .
       dockerfile: docker/webapp.dockerfile
-    image: exa-demo-webapp:latest
+    image: exa-demo-webapp:${IMAGE_TAG:-latest}
     container_name: exa-demo-webapp
     ports:
-      - "127.0.0.1:8080:8080"               # optional standalone static server; search already serves the SPA
+      - "127.0.0.1:8080:8080"               # optional standalone static server; search builds and serves its own SPA
 
   search:
     profiles: ["prod"]
     build:
       context: .
-      dockerfile: docker/search.dockerfile
-      additional_contexts:
-        webapp: "service:webapp"            # the built SPA is copied out of the webapp image
-    image: exa-demo-search:latest
+      dockerfile: docker/search.dockerfile  # also builds the SPA from webapp/ (no webapp image needed)
+    image: exa-demo-search:${IMAGE_TAG:-latest}
     container_name: exa-demo-search
     env_file:
       - path: .env
@@ -80,7 +81,7 @@ services:
     build:
       context: .
       dockerfile: docker/report.dockerfile
-    image: exa-demo-report:latest
+    image: exa-demo-report:${IMAGE_TAG:-latest}
     container_name: exa-demo-report
     volumes:
       - ${REPORTS_HOST_DIR:-./repo-reports}:/reports    # report repository (host folder); on Linux: chmod a+rwx it once

@@ -1,0 +1,41 @@
+# Standalone deploy (PRD 013): runs the app from the built images only, no source code, no build.
+# Copy this file and .env.example into a new folder, outside the repo. Steps: deploy/README.md in the repo.
+#
+#   <deploy folder>/
+#   ├── compose.yaml          this file
+#   ├── .env                  from .env.example: EXA_API_KEY (+ optional IMAGE_TAG, REPORTS_HOST_DIR)
+#   └── repo-reports/         once:  mkdir repo-reports && chmod a+rwx repo-reports
+#
+#   docker compose up -d      -> http://localhost:8000
+#
+# Same port and container names as the repo's sandbox and prod profile: stop those first.
+
+name: exa-demo                              # fixed project name: network and containers do not depend on the folder name
+
+services:
+  report:
+    image: exa-demo-report:${IMAGE_TAG:-latest}
+    pull_policy: never                      # images are built locally: fail clearly if missing, never pull
+    container_name: exa-demo-report
+    restart: unless-stopped
+    volumes:
+      - ${REPORTS_HOST_DIR:-./repo-reports}:/reports    # PDFs + reports.db; on Linux: chmod a+rwx it once
+    environment:
+      REPORTS_DIR: /reports
+    # no ports: only reachable from search on the compose network
+
+  search:
+    image: exa-demo-search:${IMAGE_TAG:-latest}
+    pull_policy: never
+    container_name: exa-demo-search
+    restart: unless-stopped
+    env_file:
+      - path: .env                          # EXA_API_KEY; required: compose stops if it is missing
+        required: true
+    environment:
+      REPORT_URL: http://report:8001
+    ports:
+      - "127.0.0.1:8000:8000"               # this machine only: the app has no login (PRD 013, decision 3)
+    depends_on:
+      report:
+        condition: service_healthy
