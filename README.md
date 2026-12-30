@@ -95,12 +95,19 @@ cd search && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 cd webapp && npm run dev -- --host 0.0.0.0     # http://localhost:5173
 ```
 
+### Standalone deploy (images only)
+
+To run the app outside the repo, from the built images and no source code: copy `deploy/compose.yaml` and
+`deploy/.env.example` into a new folder, add `.env` and `repo-reports/`, then `docker compose up -d`.
+Steps: [`deploy/README.md`](deploy/README.md).
+
 ## More docs
 
 | file | about |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | workflow and rules for coding agents (and humans) |
 | [`docker/README.md`](docker/README.md) | images, sandbox, report repository, reading `reports.db` |
+| [`deploy/README.md`](deploy/README.md) | standalone deploy from the built images, outside the repo |
 | [`docs/PRD/`](docs/PRD/) | one product requirement doc per feature |
 
 ## License

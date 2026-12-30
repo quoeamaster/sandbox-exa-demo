@@ -1,16 +1,21 @@
 # search service: Python REST API (/search, /health), calls the report service,
 # and serves the compiled webapp (SPA) as static files.
-# Build context: repo root (see compose.yaml).
-#
-# Needs the build context named "webapp" = the webapp image. compose.yaml provides it with
-#   additional_contexts: { webapp: "service:webapp" }
-# Without compose:  docker build -f docker/search.dockerfile \
-#                     --build-context webapp=docker-image://exa-demo-webapp:latest .
+# Build context: repo root (see compose.yaml). Self-contained (PRD 013): the SPA is built here from webapp/,
+# so the image always holds the webapp of the same commit, and needs no other image.
+#   docker build -f docker/search.dockerfile -t exa-demo-search .
 #
 # Assumes: search/pyproject.toml + search/uv.lock, ASGI app at search/app/main.py -> `app`
-# (e.g. FastAPI), serving static files from STATIC_DIR.
+# (e.g. FastAPI), serving static files from STATIC_DIR; webapp/package.json + package-lock.json.
 
 FROM ghcr.io/astral-sh/uv:0.9 AS uv
+
+# ---- spa: build the webapp -> /src/dist (same steps as docker/webapp.dockerfile) ----
+FROM node:24-bookworm-slim AS spa
+WORKDIR /src
+COPY webapp/package.json webapp/package-lock.json ./
+RUN npm ci
+COPY webapp/ ./
+RUN npm run build
 
 # ---- build: resolve deps into /app/.venv ----
 FROM python:3.13-slim-bookworm AS build
@@ -33,8 +38,8 @@ RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 
 COPY --from=build --chown=app:app /app /app
-# The compiled SPA, taken from the webapp image.
-COPY --from=webapp --chown=app:app /usr/share/nginx/html /app/static
+# The compiled SPA, from the spa stage above.
+COPY --from=spa --chown=app:app /src/dist /app/static
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \

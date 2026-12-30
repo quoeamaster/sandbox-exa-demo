@@ -1,7 +1,7 @@
 # 013 · search · Run standalone from built images
 
 - **Services:** `search` (image with the SPA inside) and `report` (image only, no code change); deploy config and docs
-- **Status:** Draft (2026-12-30)
+- **Status:** Approved (2026-12-30)
 - **Type:** single PRD (one small PR: no Python source change; about 6 config / doc files)
 - **Depends on:** `012` (merged), and the docs PR (READMEs) being merged first
 

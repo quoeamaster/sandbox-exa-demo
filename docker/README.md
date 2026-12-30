@@ -3,11 +3,14 @@
 | file | purpose | build context |
 |---|---|---|
 | `sandbox.dockerfile` | vibe-coding environment: Node 24 + npm, Python 3.13 + uv, WeasyPrint libs, Claude Code | `docker/` |
-| `webapp.dockerfile` | builds the Vue/Vite SPA; final image = static files on unprivileged nginx (:8080) | repo root |
-| `search.dockerfile` | search API (:8000); copies the SPA out of the webapp image and serves it | repo root + `webapp` image |
+| `webapp.dockerfile` | builds the Vue/Vite SPA; final image = static files on unprivileged nginx (:8080). Optional: `search` does not use it | repo root |
+| `search.dockerfile` | search API (:8000); builds the SPA from `webapp/` in its own stage and serves it | repo root |
 | `report.dockerfile` | report service (:8001), EXA response -> PDF, internal only | repo root |
 
 PS. for clarity, use `sandbox` rather than `dev` for the vibe-coding container.
+
+Images are tagged `${IMAGE_TAG:-latest}` (e.g. `IMAGE_TAG=v0.1.0 docker compose --profile prod build search report`).
+To run them outside the repo, without the source, see [`../deploy/README.md`](../deploy/README.md).
 
 ## why uv (not plain venv + pip)
 
